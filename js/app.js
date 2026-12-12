@@ -96,12 +96,20 @@ const FALLBACK = {
   [PROD]: [2, 6, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
 };
 
+function shuffle(vals) {
+  for (let i = vals.length - 1; i > 0; i--) {
+    const j = rnd(i + 1);
+    [vals[i], vals[j]] = [vals[j], vals[i]];
+  }
+  return vals;
+}
+
 function genPage(op, level) {
   for (let tries = 0; tries < 10000; tries++) {
     const vals = op === SUM ? genSum(level) : genProd(level);
-    if (vals && countSolutions(vals, op) === 1) return vals;
+    if (vals && countSolutions(vals, op) === 1) return shuffle(vals);
   }
-  return FALLBACK[op];
+  return shuffle([...FALLBACK[op]]);
 }
 
 /* ---------- audio / haptique ---------- */
