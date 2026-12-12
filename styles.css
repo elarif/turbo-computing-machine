@@ -97,13 +97,24 @@ h1::after { content: ""; display: block; width: 56px; height: 4px; margin: 10px 
 
 .grid {
   flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(3, 1fr);
   gap: 10px;
-  align-content: center;
+}
+@media (max-height: 560px) {
+  .tile { max-width: 84px; }
+}
+@media (orientation: landscape) and (min-width: 700px) {
+  .grid { grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(2, 1fr); }
 }
 .tile {
+  width: 100%;
+  max-width: 112px;
   aspect-ratio: 3 / 4;
+  height: auto;
+  place-self: center;
   border: 1px solid rgba(255,255,255,.06);
   border-radius: var(--radius);
   background: linear-gradient(160deg, var(--tile-hi), var(--tile));
