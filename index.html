@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0f1220">
+<title>Kakooma</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app">
+
+  <section id="menu" class="screen visible">
+    <div class="brand">
+      <div class="deco">
+        <span></span><span></span><span></span><span class="hot"></span>
+      </div>
+      <h1>Kakooma</h1>
+      <p class="tag">Trouve les nombres qui se cachent</p>
+    </div>
+    <p class="howto">Deux nombres s'additionnent (ou se multiplient) pour donner un
+    troisième nombre de la grille. Tape les deux nombres avant la fin du chrono.
+    3 erreurs et la partie est finie.</p>
+    <button class="mode violet" data-mode="0">
+      <span>Addition</span>
+      <small>meilleur score&nbsp;: <b id="best-sum">0</b></small>
+    </button>
+    <button class="mode cyan" data-mode="1">
+      <span>Multiplication</span>
+      <small>meilleur score&nbsp;: <b id="best-prod">0</b></small>
+    </button>
+    <p class="build" id="build"></p>
+  </section>
+
+  <section id="game" class="screen">
+    <header class="hud">
+      <div class="stat"><small>Score</small><b id="score">0</b></div>
+      <div class="stat mid"><small>Série</small><b id="streak">0</b></div>
+      <div class="stat right"><small>Temps</small><b id="clock">0</b></div>
+    </header>
+    <div class="bar"><div id="bar"></div></div>
+    <div id="grid" class="grid"></div>
+    <div class="foot">
+      <div id="lives" class="lives"></div>
+      <div class="foot-actions">
+        <button id="skip" class="ghost">Passer −1</button>
+        <button id="quit" class="ghost">Quitter</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="over" class="screen">
+    <h2 id="over-title">Partie terminée</h2>
+    <div id="final-score" class="final">0</div>
+    <p id="final-best" class="final-best"></p>
+    <button id="again" class="mode violet"><span>Rejouer</span></button>
+    <button id="tomenu" class="ghost big">Menu</button>
+  </section>
+
+</div>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

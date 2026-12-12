@@ -1,0 +1,27 @@
+import { strict as assert } from 'node:assert'
+import test, { after } from 'node:test'
+import { SUM, PROD, genPage, countSolutions, FALLBACK } from '../js/app.js'
+
+const levels = [1, 2, 5, 10, 20, 40]
+
+after(() => console.log('selftest OK'))
+
+for (const mode of [SUM, PROD]) {
+  for (const level of levels) {
+    test(`mode=${mode} niveau ${level} génère des pages à solution unique`, () => {
+      for (let i = 0; i < 200; i++) {
+        const vals = genPage(mode, level)
+        assert.equal(countSolutions(vals, mode), 1)
+        assert.equal(new Set(vals).size, vals.length, 'valeurs distinctes')
+      }
+    })
+  }
+  test(`mode=${mode} : pages variées au niveau 1 (pas de repli constant)`, () => {
+    const seen = new Set()
+    for (let i = 0; i < 200; i++) seen.add(JSON.stringify(genPage(mode, 1)))
+    assert.ok(seen.size > 50, `pages variées attendues, obtenu ${seen.size}`)
+  })
+  test(`fallback mode=${mode}`, () => {
+    assert.equal(countSolutions(FALLBACK[mode], mode), 1)
+  })
+}

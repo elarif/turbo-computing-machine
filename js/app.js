@@ -1,0 +1,324 @@
+'use strict';
+
+/* Kakooma : deux nombres (addition ou produit) dont le résultat figure
+ * ailleurs dans la grille. Chaque page générée a une solution unique. */
+
+import { COMMIT } from './version.js';
+
+const SUM = 0, PROD = 1;
+const GRID = 12;
+const MODE_NAME = ['Addition', 'Multiplication'];
+
+const $ = (id) => document.getElementById(id);
+
+const hasDOM = typeof document !== 'undefined';
+const els = hasDOM ? {
+  menu: $('menu'), game: $('game'), over: $('over'),
+  grid: $('grid'), score: $('score'), streak: $('streak'),
+  clock: $('clock'), bar: $('bar'), lives: $('lives'),
+  finalScore: $('final-score'), finalBest: $('final-best'), overTitle: $('over-title'),
+  bestSum: $('best-sum'), bestProd: $('best-prod'),
+} : {};
+
+const S = {
+  mode: SUM, level: 1, solves: 0, score: 0, streak: 0, strikes: 0,
+  values: [], picked: new Set(),
+  total: 0, left: 0, tick: null,
+  busy: false, over: false,
+};
+
+const rnd = (n) => Math.floor(Math.random() * n);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function bestKey(m) { return m === SUM ? 'kakooma-best-sum' : 'kakooma-best-prod'; }
+function bestOf(m) { try { return +localStorage.getItem(bestKey(m)) || 0; } catch { return 0; } }
+
+/* ---------- génération ---------- */
+
+function countSolutions(vals, op) {
+  const set = new Set(vals);
+  let n = 0;
+  for (let i = 0; i < vals.length; i++)
+    for (let j = i + 1; j < vals.length; j++) {
+      const t = op === SUM ? vals[i] + vals[j] : vals[i] * vals[j];
+      if (set.has(t)) n++;
+    }
+  return n;
+}
+
+/* Construction incrémentale : chaque distracteur est accepté seulement s'il
+ * ne crée pas de seconde solution. Les pages sont donc toujours uniques
+ * même quand la fenêtre de nombres est petite (niveau 1). */
+function build(op, seed) {
+  const s = seed();
+  if (!s) return null;
+  const { vals, cap } = s;
+  const lo = op === SUM ? 1 : 2;
+  for (let i = 3; i < GRID; i++) {
+    let placed = false;
+    for (let t = 0; t < 80 && !placed; t++) {
+      const v = lo + rnd(cap - lo + 1);
+      if (vals.includes(v)) continue;
+      if (countSolutions([...vals, v], op) !== 1) continue;
+      vals.push(v);
+      placed = true;
+    }
+    if (!placed) return null;
+  }
+  return vals;
+}
+
+function genSum(L) {
+  const cap = clamp(14 + L * 8, 20, 200);
+  return build(SUM, () => {
+    const c = 6 + rnd(cap - 5);
+    const a = 1 + rnd(c - 1);
+    const b = c - a;
+    if (a === b) return null;
+    return { vals: [a, b, c], cap };
+  });
+}
+
+function genProd(L) {
+  const maxF = clamp(4 + Math.floor(L / 2), 4, 12);
+  const floor = 40 + L * 4;
+  return build(PROD, () => {
+    const a = 2 + rnd(maxF - 1);
+    const b = 2 + rnd(maxF - 1);
+    if (a === b) return null;
+    const vals = [a, b, a * b];
+    return { vals, cap: Math.max(a * b, floor, 16) };
+  });
+}
+
+const FALLBACK = {
+  [SUM]: [20, 35, 55, 91, 92, 93, 95, 97, 101, 103, 107, 109],
+  [PROD]: [2, 6, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+};
+
+function genPage(op, level) {
+  for (let tries = 0; tries < 10000; tries++) {
+    const vals = op === SUM ? genSum(level) : genProd(level);
+    if (vals && countSolutions(vals, op) === 1) return vals;
+  }
+  return FALLBACK[op];
+}
+
+/* ---------- audio / haptique ---------- */
+
+let AC = null;
+function beep(freq, dur = 0.08, when = 0, type = 'sine', gain = 0.06) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, AC.currentTime + when);
+    g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + when + dur);
+    o.connect(g).connect(AC.destination);
+    o.start(AC.currentTime + when); o.stop(AC.currentTime + when + dur);
+  } catch { /* audio indisponible */ }
+}
+function sfx(kind) {
+  if (kind === 'pick') beep(520, 0.06, 0, 'triangle', 0.05);
+  else if (kind === 'good') { beep(660, 0.09); beep(880, 0.14, 0.09); }
+  else if (kind === 'bad') beep(150, 0.22, 0, 'sawtooth', 0.07);
+  else if (kind === 'over') { beep(400, 0.15); beep(300, 0.15, 0.16); beep(200, 0.3, 0.32); }
+}
+const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch { /* no-op */ } };
+
+/* ---------- UI ---------- */
+
+function show(id) {
+  for (const s of [els.menu, els.game, els.over]) s.classList.toggle('visible', s.id === id);
+}
+
+function hud() {
+  els.score.textContent = S.score;
+  els.streak.textContent = S.streak >= 3 ? `${S.streak} ×${mult()}` : S.streak;
+  els.streak.classList.toggle('burn', S.streak >= 3);
+}
+
+const mult = () => Math.min(5, 1 + Math.floor(S.streak / 3));
+
+function renderLives() {
+  els.lives.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const s = document.createElement('span');
+    s.textContent = '❤';
+    if (i < S.strikes) s.classList.add('lost');
+    els.lives.appendChild(s);
+  }
+}
+
+function renderGrid() {
+  els.grid.innerHTML = '';
+  S.values.forEach((v, i) => {
+    const t = document.createElement('button');
+    t.className = 'tile';
+    t.style.setProperty('--d', `${i * 30}ms`);
+    t.textContent = v;
+    t.dataset.i = i;
+    els.grid.appendChild(t);
+  });
+}
+
+function paintClock() {
+  els.clock.textContent = Math.ceil(S.left);
+  els.bar.style.width = `${(S.left / S.total) * 100}%`;
+  els.bar.classList.toggle('low', S.left / S.total < 0.3);
+}
+
+/* ---------- minuteur ---------- */
+
+function stopTimer() { if (S.tick) { clearInterval(S.tick); S.tick = null; } }
+
+function startTimer() {
+  stopTimer();
+  paintClock();
+  S.tick = setInterval(() => {
+    S.left = Math.max(0, S.left - 0.1);
+    paintClock();
+    if (S.left === 0) { stopTimer(); timeUp(); }
+  }, 100);
+}
+
+/* ---------- déroulé ---------- */
+
+function startGame(mode) {
+  S.mode = mode; S.level = 1; S.solves = 0; S.score = 0; S.streak = 0; S.strikes = 0;
+  S.over = false; S.busy = false;
+  show('game');
+  if (AC && AC.state === 'suspended') AC.resume();
+  hud(); renderLives();
+  nextPage();
+}
+
+function nextPage() {
+  S.values = genPage(S.mode, S.level);
+  S.picked.clear();
+  S.busy = false;
+  S.total = clamp(27 - S.level, 10, 27);
+  S.left = S.total;
+  renderGrid();
+  startTimer();
+}
+
+function onTap(i) {
+  if (S.busy || S.over) return;
+  const tile = els.grid.children[i];
+  if (S.picked.has(i)) { S.picked.delete(i); tile.classList.remove('picked'); return; }
+  if (S.picked.size >= 2) return;
+  S.picked.add(i);
+  tile.classList.add('picked');
+  sfx('pick');
+  if (S.picked.size < 2) return;
+
+  const [x, y] = [...S.picked].map((k) => S.values[k]);
+  const rest = S.values.filter((_, k) => !S.picked.has(k));
+  const t = S.mode === SUM ? x + y : x * y;
+  const ti = S.values.indexOf(t);
+  if (ti >= 0 && S.picked.has(ti)) return fail(); // ne devrait jamais arriver (solution unique)
+  if (ti >= 0 && rest.includes(t)) success(ti);
+  else fail();
+}
+
+function success(targetIdx) {
+  S.busy = true;
+  stopTimer();
+  S.score += (12 + S.level * 3) * mult();
+  S.streak++;
+  S.solves++;
+  S.level = 1 + Math.floor(S.solves / 4);
+  const [a, b] = [...S.picked];
+  els.grid.children[a].classList.add('solved');
+  els.grid.children[b].classList.add('solved');
+  els.grid.children[targetIdx].classList.add('solved');
+  sfx('good'); buzz(35);
+  hud();
+  setTimeout(nextPage, 700);
+}
+
+function fail(timeOut) {
+  S.busy = true;
+  stopTimer();
+  S.streak = 0;
+  S.strikes++;
+  renderLives();
+  if (!timeOut) {
+    for (const i of S.picked) els.grid.children[i].classList.add('wrong');
+  } else {
+    els.bar.style.boxShadow = '0 0 14px var(--red)';
+  }
+  sfx('bad'); buzz([60, 50, 60]);
+  hud();
+  if (S.strikes >= 3) { setTimeout(gameOver, 600); return; }
+  setTimeout(() => {
+    els.bar.style.boxShadow = '';
+    S.busy = false;
+    S.picked.clear();
+    if (!timeOut) for (const t of els.grid.children) t.classList.remove('wrong');
+    startTimer();
+  }, 550);
+}
+
+function timeUp() { fail(true); }
+
+function gameOver() {
+  stopTimer();
+  S.over = true;
+  const best = bestOf(S.mode);
+  const record = S.score > best;
+  if (record) {
+    try { localStorage.setItem(bestKey(S.mode), String(S.score)); } catch { /* no-op */ }
+  }
+  els.overTitle.textContent = record ? 'Nouveau record !' : 'Partie terminée';
+  els.finalScore.textContent = S.score;
+  els.finalBest.textContent = record
+    ? `Tu dépasses ton meilleur score (${best}).`
+    : `Meilleur score : ${best}`;
+  sfx('over'); buzz([30, 60, 30, 60, 120]);
+  show('over');
+}
+
+function toMenu() {
+  stopTimer();
+  S.over = false;
+  updateBests();
+  show('menu');
+}
+
+function updateBests() {
+  els.bestSum.textContent = bestOf(SUM);
+  els.bestProd.textContent = bestOf(PROD);
+}
+
+/* ---------- init ---------- */
+
+function init() {
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  $('build').textContent = `build ${COMMIT}`;
+  for (const b of document.querySelectorAll('[data-mode]')) {
+    b.addEventListener('click', () => startGame(+b.dataset.mode));
+  }
+  els.grid.addEventListener('click', (e) => {
+    const t = e.target.closest('.tile');
+    if (t) onTap(+t.dataset.i);
+  });
+  $('skip').addEventListener('click', () => { if (!S.busy && !S.over) fail(true); });
+  $('again').addEventListener('click', () => startGame(S.mode));
+  $('tomenu').addEventListener('click', toMenu);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopTimer();
+    else if (!S.busy && !S.over && els.game.classList.contains('visible')) startTimer();
+  });
+  updateBests();
+  const urlMode = new URLSearchParams(location.search).get('mode');
+  if (urlMode === '0' || urlMode === '1') startGame(+urlMode);
+  else show('menu');
+}
+
+if (typeof window !== 'undefined') init();
+
+export { SUM, PROD, genSum, genProd, genPage, countSolutions, FALLBACK };

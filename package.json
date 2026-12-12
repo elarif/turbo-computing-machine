@@ -1,0 +1,9 @@
+{
+  "name": "kakooma",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "icons": "node tools/icons.mjs"
+  }
+}
