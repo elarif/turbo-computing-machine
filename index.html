@@ -25,7 +25,8 @@
     </div>
     <p class="howto">Deux nombres s'additionnent (ou se multiplient) pour donner un
     troisième nombre de la grille. Tape les deux nombres avant la fin du chrono.
-    3 erreurs et la partie est finie.</p>
+    La grille grandit et les nombres montent à chaque niveau. 3 erreurs et la
+    partie est finie.</p>
     <button class="mode violet" data-mode="0">
       <span>Addition</span>
       <small>meilleur score&nbsp;: <b id="best-sum">0</b></small>
@@ -45,7 +46,8 @@
       <div class="stat right"><small>Temps</small><b id="clock">0</b></div>
     </header>
     <div class="bar"><div id="bar"></div></div>
-    <div id="grid" class="grid"></div>
+    <p id="level" class="level-chip">Niveau 1</p>
+    <div id="grid" class="grid g4"></div>
     <div class="foot">
       <div id="lives" class="lives"></div>
       <div class="foot-actions">
