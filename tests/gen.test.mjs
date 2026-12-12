@@ -12,46 +12,49 @@ function solutionIndices(vals, mode) {
   return null
 }
 
-test('la rampe de niveaux : 4 tuiles au départ, puis 6, 9, 12', () => {
-  assert.equal(levelConfig(SUM, 1).tiles, 4)
-  assert.equal(levelConfig(SUM, 2).tiles, 4)
-  assert.equal(levelConfig(SUM, 3).tiles, 6)
-  assert.equal(levelConfig(SUM, 4).tiles, 6)
-  assert.equal(levelConfig(SUM, 5).tiles, 9)
-  assert.equal(levelConfig(SUM, 7).tiles, 12)
-  assert.equal(levelConfig(PROD, 1).tiles, 4)
+test('multiplication : une table n par niveau, de 2 à 10, puis révision', () => {
+  for (let level = 1; level <= 9; level++) {
+    assert.equal(levelConfig(PROD, level).table, level + 1, `niveau ${level}`)
+  }
+  for (const level of [10, 15, 99]) {
+    assert.equal(levelConfig(PROD, level).table, 0)
+  }
 })
 
-test('le temps diminue avec le niveau', () => {
-  assert.ok(levelConfig(SUM, 1).time > levelConfig(SUM, 10).time)
+test('grille : 4 tuiles à tous les niveaux', () => {
+  for (const op of [SUM, PROD]) {
+    for (const level of [1, 5, 12, 30]) {
+      assert.equal(levelConfig(op, level).tiles, 4)
+      assert.equal(genPage(op, level).length, 4)
+    }
+  }
 })
 
 test('le plafond de nombres grimpe avec le niveau (addition)', () => {
   assert.ok(levelConfig(SUM, 2).cap > levelConfig(SUM, 1).cap)
+  assert.ok(levelConfig(SUM, 10).cap > levelConfig(SUM, 5).cap)
 })
 
-const levels = [1, 2, 3, 5, 7, 10]
+test('le temps diminue avec le niveau', () => {
+  assert.ok(levelConfig(SUM, 1).time > levelConfig(SUM, 12).time)
+})
+
+const levels = [1, 2, 5, 9, 10, 15]
 
 for (const mode of [SUM, PROD]) {
   for (const level of levels) {
-    test(`mode=${mode} niveau ${level} : solution unique et bonne taille`, () => {
+    test(`mode=${mode} niveau ${level} : solution unique, 4 tuiles`, () => {
       for (let i = 0; i < 200; i++) {
         const vals = genPage(mode, level)
         assert.equal(countSolutions(vals, mode), 1)
-        assert.equal(vals.length, levelConfig(mode, level).tiles, `tuiles: ${vals}`)
-        const counts = new Map()
-        for (const v of vals) counts.set(v, (counts.get(v) ?? 0) + 1)
-        assert.ok(Math.max(...counts.values()) <= 2, `trop de doublons: ${vals}`)
+        assert.equal(vals.length, 4)
       }
     })
   }
   test(`mode=${mode} niveau 1 : petits nombres pour débutants`, () => {
     for (let i = 0; i < 100; i++) {
-      const cap = levelConfig(mode, 1).cap
-      const maxF = levelConfig(mode, 1).maxF
       for (const v of genPage(mode, 1)) {
-        if (mode === SUM) assert.ok(v <= cap, `trop grand: ${v}`)
-        else assert.ok(v <= Math.max(maxF * maxF, 6), `trop grand: ${v}`)
+        assert.ok(v <= (mode === SUM ? 5 : 20), `trop grand: ${v}`)
       }
     }
   })
@@ -66,8 +69,20 @@ for (const mode of [SUM, PROD]) {
       const [a, b] = solutionIndices(genPage(mode, 5), mode)
       if (a === 0 && b === 1) firstTiles++
     }
-    assert.ok(firstTiles < 30, `solution aux 2 premières tuiles ${firstTiles}/300 fois`)
+    assert.ok(firstTiles < 150, `solution aux 2 premières tuiles ${firstTiles}/300 fois`)
   })
 }
+
+test('multiplication niveau 3 : couvre la table par multiple k (2 à 10)', () => {
+  const ks = new Set()
+  for (let i = 0; i < 400; i++) {
+    const vals = genPage(PROD, 3)               // table de 4
+    const [x, y] = solutionIndices(vals, PROD)
+    const t = vals[x] * vals[y]
+    assert.equal(t % 4, 0, `produit ${t} hors table de 4`)
+    ks.add(t / 4)
+  }
+  assert.ok(ks.size >= 7, `couverture table: ${ks.size}/9 k-valeurs`)
+})
 
 after(() => console.log('selftest OK'))

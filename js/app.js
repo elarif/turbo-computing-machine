@@ -32,39 +32,40 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function bestKey(m) { return m === SUM ? 'kakooma-best-sum' : 'kakooma-best-prod'; }
 function bestOf(m) { try { return +localStorage.getItem(bestKey(m)) || 0; } catch { return 0; } }
 
-/* ---------- niveaux ---------- */
+/* ---------- niveaux : 10 réussites par niveau, 4 tuiles ---------- */
 
 function levelConfig(op, level) {
-  const tiles = level <= 2 ? 4 : level <= 4 ? 6 : level <= 6 ? 9 : 12;
-  const time = clamp(46 - (level - 1) * 3, 14, 46);
+  const time = clamp(46 - (level - 1) * 3, 12, 46);
   if (op === SUM) {
-    const caps = [10, 15, 20, 30, 40, 55, 80, 100, 130, 160, 200];
-    return { tiles, time, cap: caps[Math.min(level - 1, caps.length - 1)] };
+    const caps = [5, 8, 10, 12, 15, 18, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200];
+    return { tiles: 4, time, cap: caps[Math.min(level - 1, caps.length - 1)] };
   }
-  return {
-    tiles, time,
-    maxF: clamp(2 + level, 3, 12),
-    minF: level >= 8 ? 3 : 2,
-  };
+  return { tiles: 4, time, table: level <= 9 ? level + 1 : 0 }; // 0 = révision mixte
 }
 
 /* ---------- génération ---------- */
 
+/* Décompte par VALEURS (pas par positions) : deux tuiles de même valeur
+ * jouent le même rôle, et un double u,u n'est valable que si u apparaît
+ * au moins deux fois. */
 function countSolutions(vals, op) {
   const set = new Set(vals);
+  const mult = new Map();
+  for (const v of vals) mult.set(v, (mult.get(v) ?? 0) + 1);
+  const uniq = [...mult.keys()];
   let n = 0;
-  for (let i = 0; i < vals.length; i++)
-    for (let j = i + 1; j < vals.length; j++) {
-      const t = op === SUM ? vals[i] + vals[j] : vals[i] * vals[j];
+  for (let i = 0; i < uniq.length; i++)
+    for (let j = i; j < uniq.length; j++) {
+      if (i === j && mult.get(uniq[i]) < 2) continue;
+      const t = op === SUM ? uniq[i] + uniq[j] : uniq[i] * uniq[j];
       if (set.has(t)) n++;
     }
   return n;
 }
 
 /* Construction incrémentale : chaque distracteur est accepté seulement s'il
- * ne crée pas de seconde solution — les pages sont donc toujours uniques,
- * même dans une petite fenêtre de nombres. a et b peuvent être égaux
- * (doublon voulu, ex. 4 + 4 = 8). */
+ * ne crée pas de seconde solution — les pages restent uniques même dans une
+ * petite fenêtre de nombres. */
 function build(op, seed) {
   const s = seed();
   if (!s) return null;
@@ -88,21 +89,22 @@ function genSum(L, scale = 1) {
   const cfg = levelConfig(SUM, L);
   const cap = Math.min(cfg.cap * scale, cfg.cap * 4);
   return build(SUM, () => {
-    const c = 3 + rnd(cap - 2);
+    const c = 2 + rnd(cap - 1);
     const a = 1 + rnd(c - 1);
     const b = c - a;
     return { vals: [a, b, c], cap, tiles: cfg.tiles };
   });
 }
 
+/* table de n : facteurs n × k, k de 2 à 10. ×1 exclu : 1×k=k crée une
+ * deuxième solution inévitable (1×d=d pour tout distracteur). */
 function genProd(L, scale = 1) {
   const cfg = levelConfig(PROD, L);
   return build(PROD, () => {
-    const maxF = Math.min(cfg.maxF + (scale - 1) * 2, 15);
-    const a = cfg.minF + rnd(maxF - cfg.minF + 1);
-    const b = cfg.minF + rnd(maxF - cfg.minF + 1);
-    const vals = [a, b, a * b];
-    const cap = Math.max(a * b, maxF * maxF, 6);
+    const table = cfg.table || 2 + rnd(9);
+    const k = 2 + rnd(9);
+    const vals = [table, k, table * k];
+    const cap = cfg.table ? cfg.table * 10 : 100;
     return { vals, cap, tiles: cfg.tiles };
   });
 }
@@ -158,7 +160,7 @@ function hud() {
   els.score.textContent = S.score;
   els.streak.textContent = S.streak >= 3 ? `${S.streak} ×${mult()}` : S.streak;
   els.streak.classList.toggle('burn', S.streak >= 3);
-  els.level.textContent = `Niveau ${S.level}`;
+  els.level.textContent = levelLabel();
 }
 
 const mult = () => Math.min(5, 1 + Math.floor(S.streak / 3));
@@ -264,8 +266,7 @@ function nextPage() {
   S.total = cfg.time;
   S.left = S.total;
   renderGrid();
-  els.grid.className = `grid g${S.values.length}`;
-  els.level.textContent = `Niveau ${S.level}`;
+  els.level.textContent = levelLabel();
   if (S.leveled) {
     S.leveled = false;
     els.level.classList.remove('flash');
@@ -274,6 +275,12 @@ function nextPage() {
     beep(523, 0.1); beep(659, 0.14, 0.1);
   }
   startTimer();
+}
+
+function levelLabel() {
+  const cfg = levelConfig(S.mode, S.level);
+  if (S.mode === PROD) return cfg.table ? `Table de ${cfg.table}` : 'Révision';
+  return `Niveau ${S.level}`;
 }
 
 function onTap(i) {
@@ -303,8 +310,7 @@ function success(targetIdx) {
   S.streak++;
   S.solves++;
   S.progress++;
-  const need = S.level < 7 ? 3 : 5;
-  if (S.progress >= need) { S.progress = 0; S.level++; S.leveled = true; }
+  if (S.progress >= 10) { S.progress = 0; S.level++; S.leveled = true; }
   const [a, b] = [...S.picked];
   els.grid.children[a].classList.add('solved');
   els.grid.children[b].classList.add('solved');
