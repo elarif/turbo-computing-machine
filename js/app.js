@@ -148,14 +148,14 @@ function hud() {
 
 const mult = () => Math.min(5, 1 + Math.floor(S.streak / 3));
 
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3.9 15.8 1.9 10.5C.6 7.1 2.7 3.8 6 3.8c1.9 0 3.7 1 4.8 2.6L12 8l1.2-1.6c1.1-1.6 2.9-2.6 4.8-2.6 3.3 0 5.4 3.3 4.1 6.7C20.1 15.8 12 21 12 21z"/></svg>';
+
 function renderLives() {
-  els.lives.innerHTML = '';
-  for (let i = 0; i < 3; i++) {
-    const s = document.createElement('span');
-    s.textContent = '❤';
+  els.lives.innerHTML = HEART + HEART + HEART;
+  for (const [i, s] of [...els.lives.children].entries()) {
     if (i < S.strikes) s.classList.add('lost');
-    els.lives.appendChild(s);
   }
+  els.lives.setAttribute('aria-label', `${3 - S.strikes} vies restantes`);
 }
 
 function renderGrid() {
@@ -173,7 +173,9 @@ function renderGrid() {
 function paintClock() {
   els.clock.textContent = Math.ceil(S.left);
   els.bar.style.width = `${(S.left / S.total) * 100}%`;
-  els.bar.classList.toggle('low', S.left / S.total < 0.3);
+  const low = S.left / S.total < 0.3;
+  els.bar.classList.toggle('low', low);
+  els.clock.classList.toggle('low', low && S.left <= 4);
 }
 
 /* ---------- minuteur ---------- */
@@ -270,7 +272,8 @@ function onTap(i) {
 function success(targetIdx) {
   S.busy = true;
   stopTimer();
-  S.score += (12 + S.level * 3) * mult();
+  const pts = (12 + S.level * 3) * mult();
+  S.score += pts;
   S.streak++;
   S.solves++;
   S.level = 1 + Math.floor(S.solves / 4);
@@ -278,6 +281,14 @@ function success(targetIdx) {
   els.grid.children[a].classList.add('solved');
   els.grid.children[b].classList.add('solved');
   els.grid.children[targetIdx].classList.add('solved');
+  const floater = document.createElement('span');
+  floater.className = 'points';
+  floater.textContent = `+${pts}`;
+  els.score.appendChild(floater);
+  setTimeout(() => floater.remove(), 850);
+  els.score.classList.remove('bump');
+  void els.score.offsetWidth;
+  els.score.classList.add('bump');
   sfx('good'); buzz(35);
   hud();
   setTimeout(nextPage, 700);
@@ -318,9 +329,10 @@ function gameOver() {
   }
   els.overTitle.textContent = record ? 'Nouveau record !' : 'Partie terminée';
   els.finalScore.textContent = S.score;
-  els.finalBest.textContent = record
+  const base = record
     ? `Tu dépasses ton meilleur score (${best}).`
     : `Meilleur score : ${best}`;
+  els.finalBest.textContent = `${base} · niveau ${S.level} · ${MODE_NAME[S.mode]}`;
   sfx('over'); buzz([30, 60, 30, 60, 120]);
   show('over');
 }
@@ -344,6 +356,8 @@ function init() {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
   $('build').textContent = `build ${COMMIT}`;
+  $('build').title = `Mise à jour : appui ou double-clic`;
+  $('build').setAttribute('aria-label', `build ${COMMIT} — appuyer deux fois pour mettre à jour`);
   const coarse = matchMedia('(pointer: coarse)').matches;
   $('build').addEventListener('click', (e) => {
     if (e.detail === 0 || coarse) downloadLatestVersion();
