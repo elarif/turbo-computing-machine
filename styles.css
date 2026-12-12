@@ -65,6 +65,20 @@ h1::after { content: ""; display: block; width: 56px; height: 4px; margin: 10px 
 .mode.violet { box-shadow: 0 8px 30px -12px rgba(124, 92, 255, .55); }
 .mode.cyan { box-shadow: 0 8px 30px -12px rgba(0, 212, 255, .45); }
 
+.build {
+  background: none;
+  border: 0;
+  color: var(--dim);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  margin: -6px -8px 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.build:hover { color: var(--ink); }
+.version-status { color: var(--dim); font-size: 12.5px; min-height: 17px; text-align: center; }
+
 /* ---------- game ---------- */
 #game { gap: 12px; }
 .hud { display: flex; align-items: flex-end; }

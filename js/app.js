@@ -190,6 +190,43 @@ function startTimer() {
   }, 100);
 }
 
+/* ---------- mise à jour ---------- */
+
+let updating = false;
+let updateTimer = null;
+
+function setUpdateStatus(msg) { $('update-status').textContent = msg ?? ''; }
+
+async function downloadLatestVersion() {
+  if (updating) return;
+  updating = true;
+  setUpdateStatus('Mise à jour…');
+  clearTimeout(updateTimer);
+  let reloaded = false;
+  const reload = () => {
+    if (reloaded) return;
+    reloaded = true;
+    window.location.reload();
+  };
+  try {
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (registration) {
+        navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
+        await registration.update();
+        if (!registration.installing && !registration.waiting) { reload(); return; }
+        updateTimer = setTimeout(reload, 10000);
+        return;
+      }
+    }
+    reload();
+  } catch {
+    updating = false;
+    setUpdateStatus('Mise à jour impossible');
+    updateTimer = setTimeout(() => setUpdateStatus(null), 4000);
+  }
+}
+
 /* ---------- déroulé ---------- */
 
 function startGame(mode) {
@@ -304,9 +341,14 @@ function updateBests() {
 
 function init() {
   if ('serviceWorker' in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
   $('build').textContent = `build ${COMMIT}`;
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  $('build').addEventListener('click', (e) => {
+    if (e.detail === 0 || coarse) downloadLatestVersion();
+  });
+  $('build').addEventListener('dblclick', downloadLatestVersion);
   for (const b of document.querySelectorAll('[data-mode]')) {
     b.addEventListener('click', () => startGame(+b.dataset.mode));
   }
