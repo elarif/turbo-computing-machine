@@ -12,23 +12,42 @@ function solutionIndices(vals, mode) {
   return null
 }
 
-test('multiplication : une table n par niveau, de 2 à 10, puis révision', () => {
-  for (let level = 1; level <= 9; level++) {
-    assert.equal(levelConfig(PROD, level).table, level + 1, `niveau ${level}`)
+test('multiplication : tables de 2 à 10 réparties sur 50 niveaux, puis révision', () => {
+  assert.equal(levelConfig(PROD, 1).table, 2)
+  assert.equal(levelConfig(PROD, 50).table, 10)
+  const niveaux = new Map()
+  for (let level = 1; level <= 50; level++) {
+    const t = levelConfig(PROD, level).table
+    assert.ok(t >= 2 && t <= 10, `table ${t} hors bornes au niveau ${level}`)
+    niveaux.set(t, (niveaux.get(t) ?? 0) + 1)
   }
-  for (const level of [10, 15, 99]) {
-    assert.equal(levelConfig(PROD, level).table, 0)
+  for (let t = 2; t <= 10; t++) {
+    const c = niveaux.get(t)
+    assert.ok(c >= 5 && c <= 6, `table de ${t} : ${c} niveaux`)
+  }
+  for (const level of [51, 100, 101, 999]) {
+    assert.equal(levelConfig(PROD, level).table, 0, `niveau ${level}`)
   }
 })
 
-test('formes : carré (4 tuiles), pentagone (5), hexagone (6), jamais plus', () => {
-  for (const op of [SUM, PROD]) {
-    assert.equal(levelConfig(op, 1).tiles, 4)
-    assert.equal(levelConfig(op, 2).tiles, 5)
-    for (const level of [3, 5, 12, 30]) {
-      assert.equal(levelConfig(op, level).tiles, 6)
-      assert.equal(genPage(op, level).length, 6)
-    }
+test('formes : addition vite en hexagone, multiplication carré puis pentagone puis hexagone', () => {
+  assert.equal(levelConfig(SUM, 1).tiles, 4)
+  assert.equal(levelConfig(SUM, 2).tiles, 5)
+  for (const level of [3, 5, 12, 30]) {
+    assert.equal(levelConfig(SUM, level).tiles, 6)
+    assert.equal(genPage(SUM, level).length, 6)
+  }
+  for (const level of [1, 25, 50]) {
+    assert.equal(levelConfig(PROD, level).tiles, 4)
+    assert.equal(genPage(PROD, level).length, 4)
+  }
+  for (const level of [51, 100]) {
+    assert.equal(levelConfig(PROD, level).tiles, 5)
+    assert.equal(genPage(PROD, level).length, 5)
+  }
+  for (const level of [101, 999]) {
+    assert.equal(levelConfig(PROD, level).tiles, 6)
+    assert.equal(genPage(PROD, level).length, 6)
   }
 })
 
@@ -45,7 +64,7 @@ const levels = [1, 2, 5, 9, 10, 15]
 
 for (const mode of [SUM, PROD]) {
   for (const level of levels) {
-    test(`mode=${mode} niveau ${level} : solution unique, ${level < 3 ? level + 3 : 6} tuiles`, () => {
+    test(`mode=${mode} niveau ${level} : solution unique, ${levelConfig(mode, level).tiles} tuiles`, () => {
       for (let i = 0; i < 200; i++) {
         const vals = genPage(mode, level)
         assert.equal(countSolutions(vals, mode), 1)
@@ -75,10 +94,10 @@ for (const mode of [SUM, PROD]) {
   })
 }
 
-test('multiplication niveau 3 : couvre la table par multiple k (2 à 10)', () => {
+test('multiplication niveau 13 : couvre la table par multiple k (2 à 10)', () => {
   const ks = new Set()
   for (let i = 0; i < 400; i++) {
-    const vals = genPage(PROD, 3)               // table de 4
+    const vals = genPage(PROD, 13)               // table de 4
     const [x, y] = solutionIndices(vals, PROD)
     const t = vals[x] * vals[y]
     assert.equal(t % 4, 0, `produit ${t} hors table de 4`)

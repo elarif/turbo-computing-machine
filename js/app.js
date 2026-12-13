@@ -32,17 +32,24 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function bestKey(m) { return m === SUM ? 'kakooma-best-sum' : 'kakooma-best-prod'; }
 function bestOf(m) { try { return +localStorage.getItem(bestKey(m)) || 0; } catch { return 0; } }
 
-/* ---------- niveaux : 10 réussites par niveau, 4 puis 5 puis 6 tuiles
- * (carré, pentagone, hexagone — comme le Kakooma original) ---------- */
+/* ---------- niveaux : 10 réussites par niveau ----------
+ * addition : carré (4 tuiles), pentagone (5), hexagone (6) en 3 niveaux
+ * multiplication : 50 niveaux de tables en carré, puis révision —
+ * 50 niveaux en pentagone, puis hexagone indéfiniment ---------- */
 
 function levelConfig(op, level) {
-  const tiles = Math.min(3 + level, 6);
-  const time = clamp(46 - (level - 1) * 3, 12, 46) + (tiles - 4) * 5;
+  const time = clamp(46 - (level - 1) * 3, 12, 46);
   if (op === SUM) {
+    const tiles = Math.min(3 + level, 6);
     const caps = [5, 8, 10, 12, 15, 18, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200];
-    return { tiles, time, cap: caps[Math.min(level - 1, caps.length - 1)] };
+    return { tiles, time: time + (tiles - 4) * 5, cap: caps[Math.min(level - 1, caps.length - 1)] };
   }
-  return { tiles, time, table: level <= 9 ? level + 1 : 0 }; // 0 = révision mixte
+  if (level <= 50) {
+    // une table tient 5 à 6 niveaux : t = 2 + la fraction de la phase
+    return { tiles: 4, time, table: Math.min(2 + Math.floor((level - 1) * 9 / 50), 10) };
+  }
+  if (level <= 100) return { tiles: 5, time: time + 5, table: 0 };
+  return { tiles: 6, time: time + 10, table: 0 }; // 0 = révision mixte
 }
 
 /* ---------- génération ---------- */
