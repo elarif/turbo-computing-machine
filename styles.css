@@ -156,6 +156,21 @@ h1::after { content: ""; display: block; width: 56px; height: 4px; margin: 10px 
 .g6 .tile:nth-child(5) { left: 76%; top: 66%; }
 .g6 .tile:nth-child(6) { left: 50%; top: 84%; }
 
+/* les tuiles reprennent la forme de l'arrangement ; le clip coupe bordures et
+ * box-shadow, donc l'éclat des états passe par drop-shadow */
+.g5 .tile, .g6 .tile {
+  border: 0;
+  border-radius: 0;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,.35));
+}
+.g5 .tile { clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%); }
+.g6 .tile { clip-path: polygon(50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
+.g5 .tile.picked, .g6 .tile.picked { filter: drop-shadow(0 0 9px var(--violet)); }
+.g5 .tile.solved, .g6 .tile.solved { filter: drop-shadow(0 0 9px var(--green)); }
+.g5 .tile.result, .g6 .tile.result { filter: drop-shadow(0 0 9px var(--cyan)); }
+.g5 .tile.wrong, .g6 .tile.wrong { filter: drop-shadow(0 0 9px var(--red)); }
+.g6::after { clip-path: polygon(50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); border: 0; }
+
 .level-chip {
   text-align: center;
   color: var(--dim);
