@@ -41,7 +41,7 @@ function levelConfig(op, level) {
   const time = clamp(46 - (level - 1) * 3, 12, 46);
   if (op === SUM) {
     const tiles = Math.min(3 + level, 6);
-    const caps = [5, 8, 10, 12, 15, 18, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200];
+    const caps = [8, 10, 12, 15, 18, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200];
     return { tiles, time: time + (tiles - 4) * 5, cap: caps[Math.min(level - 1, caps.length - 1)] };
   }
   if (level <= 50) {
@@ -73,25 +73,35 @@ function countSolutions(vals, op) {
 }
 
 /* Construction incrémentale : chaque distracteur est accepté seulement s'il
- * ne crée pas de seconde solution — les pages restent uniques même dans une
- * petite fenêtre de nombres. */
+ * ne crée pas de seconde solution. Un doublon n'est toléré que sous la cible
+ * (bruit bas), et le premier distracteur est forcé sous les facteurs pour que
+ * « les 2 tuiles les plus basses » ne gagnent jamais sans réfléchir. */
 function build(op, seed) {
   const s = seed();
   if (!s) return null;
   const { vals, cap, tiles } = s;
   const lo = op === SUM ? 1 : 2;
+  const target = vals[2];
   for (let i = 3; i < tiles; i++) {
     let placed = false;
     for (let t = 0; t < 80 && !placed; t++) {
-      const v = lo + rnd(cap - lo + 1);
-      if (vals.includes(v)) continue;
+      let v = lo + rnd(cap - lo + 1);
+      if (i === 3) {
+        const m = Math.min(vals[0], vals[1]);
+        const hi = (m > lo ? m : Math.max(vals[0], vals[1])) - 1;
+        if (hi >= lo) v = lo + rnd(hi - lo + 1);
+      }
+      if (vals.includes(v) && v >= target) continue;
       if (countSolutions([...vals, v], op) !== 1) continue;
       vals.push(v);
       placed = true;
     }
     if (!placed) return null;
   }
-  return vals;
+  // sécurité : les 2 valeurs les plus basses ne doivent pas former la solution
+  const sorted = [...vals].sort((x, y) => x - y);
+  const low = op === SUM ? sorted[0] + sorted[1] : sorted[0] * sorted[1];
+  return vals.includes(low) ? null : vals;
 }
 
 function genSum(L, scale = 1) {

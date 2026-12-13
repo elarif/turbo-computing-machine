@@ -12,6 +12,17 @@ function solutionIndices(vals, mode) {
   return null
 }
 
+// gagner en piochant les 2 tuiles les plus basses (ou les plus hautes) = triche
+function trivialWin(vals, mode) {
+  const sorted = [...vals].sort((a, b) => a - b)
+  const pair = (x, y) => (mode === SUM ? x + y : x * y)
+  const n = sorted.length
+  return (
+    vals.includes(pair(sorted[0], sorted[1])) ||
+    vals.includes(pair(sorted[n - 2], sorted[n - 1]))
+  )
+}
+
 test('multiplication : la table tourne de 2 à 10 à chaque niveau (1-50), puis révision', () => {
   for (let level = 1; level <= 50; level++) {
     assert.equal(levelConfig(PROD, level).table, 2 + (level - 1) % 9, `niveau ${level}`)
@@ -51,7 +62,7 @@ test('le temps diminue avec le niveau', () => {
   assert.ok(levelConfig(SUM, 1).time > levelConfig(SUM, 12).time)
 })
 
-const levels = [1, 2, 5, 9, 10, 15]
+const levels = [1, 2, 5, 9, 10, 15, 51, 101]
 
 for (const mode of [SUM, PROD]) {
   for (const level of levels) {
@@ -60,13 +71,14 @@ for (const mode of [SUM, PROD]) {
         const vals = genPage(mode, level)
         assert.equal(countSolutions(vals, mode), 1)
         assert.equal(vals.length, levelConfig(mode, level).tiles)
+        assert.ok(!trivialWin(vals, mode), `page gagnable sans réfléchir: ${vals}`)
       }
     })
   }
   test(`mode=${mode} niveau 1 : petits nombres pour débutants`, () => {
     for (let i = 0; i < 100; i++) {
       for (const v of genPage(mode, 1)) {
-        assert.ok(v <= (mode === SUM ? 5 : 20), `trop grand: ${v}`)
+        assert.ok(v <= (mode === SUM ? 8 : 20), `trop grand: ${v}`)
       }
     }
   })
