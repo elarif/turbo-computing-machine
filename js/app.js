@@ -45,8 +45,8 @@ function levelConfig(op, level) {
     return { tiles, time: time + (tiles - 4) * 5, cap: caps[Math.min(level - 1, caps.length - 1)] };
   }
   if (level <= 50) {
-    // une table tient 5 à 6 niveaux : t = 2 + la fraction de la phase
-    return { tiles: 4, time, table: Math.min(2 + Math.floor((level - 1) * 9 / 50), 10) };
+    // la table avance d'un cran à chaque niveau : 2…10, puis on repart à 2
+    return { tiles: 4, time, table: 2 + (level - 1) % 9 };
   }
   if (level <= 100) return { tiles: 5, time: time + 5, table: 0 };
   return { tiles: 6, time: time + 10, table: 0 }; // 0 = révision mixte

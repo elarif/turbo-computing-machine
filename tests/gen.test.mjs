@@ -12,18 +12,9 @@ function solutionIndices(vals, mode) {
   return null
 }
 
-test('multiplication : tables de 2 à 10 réparties sur 50 niveaux, puis révision', () => {
-  assert.equal(levelConfig(PROD, 1).table, 2)
-  assert.equal(levelConfig(PROD, 50).table, 10)
-  const niveaux = new Map()
+test('multiplication : la table tourne de 2 à 10 à chaque niveau (1-50), puis révision', () => {
   for (let level = 1; level <= 50; level++) {
-    const t = levelConfig(PROD, level).table
-    assert.ok(t >= 2 && t <= 10, `table ${t} hors bornes au niveau ${level}`)
-    niveaux.set(t, (niveaux.get(t) ?? 0) + 1)
-  }
-  for (let t = 2; t <= 10; t++) {
-    const c = niveaux.get(t)
-    assert.ok(c >= 5 && c <= 6, `table de ${t} : ${c} niveaux`)
+    assert.equal(levelConfig(PROD, level).table, 2 + (level - 1) % 9, `niveau ${level}`)
   }
   for (const level of [51, 100, 101, 999]) {
     assert.equal(levelConfig(PROD, level).table, 0, `niveau ${level}`)
@@ -94,10 +85,10 @@ for (const mode of [SUM, PROD]) {
   })
 }
 
-test('multiplication niveau 13 : couvre la table par multiple k (2 à 10)', () => {
+test('multiplication niveau 12 : couvre la table par multiple k (2 à 10)', () => {
   const ks = new Set()
   for (let i = 0; i < 400; i++) {
-    const vals = genPage(PROD, 13)               // table de 4
+    const vals = genPage(PROD, 12)               // table de 4
     const [x, y] = solutionIndices(vals, PROD)
     const t = vals[x] * vals[y]
     assert.equal(t % 4, 0, `produit ${t} hors table de 4`)
