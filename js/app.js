@@ -1,12 +1,20 @@
 'use strict';
 
-/* Kakooma : deux nombres (addition ou produit) dont le résultat figure
- * ailleurs dans la grille. Chaque page générée a une solution unique. */
+/* Kakooma façon jeu original : quatre mini-grilles autour d'un symbole
+ * d'opération. Dans chaque grille, tape le nombre qui est la somme (ou le
+ * produit) de deux autres ; les quatre résultats forment le puzzle final. */
 
 import { COMMIT } from './version.js';
 
-const SUM = 0, PROD = 1, TABLES = 2;
-const MODE_NAME = ['Addition', 'Multiplication', 'Apprentissage'];
+const SUM = 0, PROD = 1;
+
+const VARIANTS = {
+  add10: { label: 'Add < 10', op: SUM, cap: 10 },
+  add20: { label: 'Add < 20', op: SUM, cap: 20 },
+  add100: { label: 'Add < 100', op: SUM, cap: 100 },
+  multA: { label: 'Mult A', op: PROD, tables: [2, 3, 4, 5] },
+  multB: { label: 'Mult B', op: PROD, tables: [2, 3, 4, 5, 6, 7, 8, 9, 10] },
+};
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,45 +24,24 @@ const els = hasDOM ? {
   grid: $('grid'), score: $('score'), streak: $('streak'),
   clock: $('clock'), bar: $('bar'), lives: $('lives'), level: $('level'), dots: $('dots'),
   finalScore: $('final-score'), finalBest: $('final-best'), overTitle: $('over-title'),
-  bestSum: $('best-sum'), bestProd: $('best-prod'), bestTables: $('best-tables'),
+  best: $('best'), play: $('play'), variant: $('variant'),
 } : {};
 
 const S = {
-  mode: SUM, level: 1, progress: 0, solves: 0, score: 0, streak: 0, strikes: 0,
-  values: [], picked: new Set(),
-  total: 0, left: 0, tick: null,
+  variant: 'add10', level: 1, progress: 0, solves: 0, score: 0, streak: 0, strikes: 0,
+  boards: [], answers: [], finalVals: [], finalAnswer: null, results: [], phase: 'boards',
+  total: 10, left: 10, tick: null,
   busy: false, over: false, leveled: false, pending: null,
 };
 
 const rnd = (n) => Math.floor(Math.random() * n);
 
-function bestKey(m) { return ['kakooma-best-sum', 'kakooma-best-prod', 'kakooma-best-tables'][m]; }
-function bestOf(m) { try { return +localStorage.getItem(bestKey(m)) || 0; } catch { return 0; } }
+function bestKey(v) { return `kakooma-best-${v}`; }
+function bestOf(v) { try { return +localStorage.getItem(bestKey(v)) || 0; } catch { return 0; } }
 
-/* ---------- niveaux : 10 réussites par niveau ----------
- * addition : carré (4 tuiles), pentagone (5), hexagone (6) en 3 niveaux
- * multiplication (révision) : table et facteur k aléatoires à chaque page,
- *   la forme grandit après 50 puis 100 réussites : carré → pentagone → hexagone
- * apprentissage : 50 niveaux de tables en carré, puis révision —
- *   50 niveaux en pentagone, puis hexagone indéfiniment ---------- */
+/* ---------- formes : carré, pentagone après 50 réussites, hexagone après 100 ---------- */
 
-function levelConfig(mode, level, solves = 0) {
-  if (mode === SUM) {
-    const tiles = Math.min(3 + level, 6);
-    const caps = [8, 10, 12, 15, 18, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200];
-    return { tiles, time: 10, cap: caps[Math.min(level - 1, caps.length - 1)] };
-  }
-  if (mode === PROD) {
-    const tiles = solves < 50 ? 4 : solves < 100 ? 5 : 6;
-    return { tiles, time: 10, table: 0 };
-  }
-  if (level <= 50) {
-    // la table avance d'un cran à chaque niveau : 2…10, puis on repart à 2
-    return { tiles: 4, time: 10, table: 2 + (level - 1) % 9 };
-  }
-  if (level <= 100) return { tiles: 5, time: 10, table: 0 };
-  return { tiles: 6, time: 10, table: 0 };
-}
+const shapeTiles = (solves) => (solves < 50 ? 4 : solves < 100 ? 5 : 6);
 
 /* ---------- génération ---------- */
 
@@ -76,58 +63,26 @@ function countSolutions(vals, op) {
   return n;
 }
 
-/* Construction incrémentale : chaque distracteur est accepté seulement s'il
- * ne crée pas de seconde solution. Un doublon n'est toléré que sous la cible
- * (bruit bas), et le premier distracteur est forcé sous les facteurs pour que
- * « les 2 tuiles les plus basses » ne gagnent jamais sans réfléchir. */
-function build(op, seed) {
-  const s = seed();
-  if (!s) return null;
-  const { vals, cap, tiles } = s;
-  const lo = op === SUM ? 1 : 2;
-  const target = vals[2];
-  for (let i = 3; i < tiles; i++) {
-    let placed = false;
-    for (let t = 0; t < 80 && !placed; t++) {
-      let v = lo + rnd(cap - lo + 1);
-      if (i === 3) {
-        const m = Math.min(vals[0], vals[1]);
-        const hi = (m > lo ? m : Math.max(vals[0], vals[1])) - 1;
-        if (hi >= lo) v = lo + rnd(hi - lo + 1);
-      }
-      if (vals.includes(v) && v >= target) continue;
-      if (countSolutions([...vals, v], op) !== 1) continue;
-      vals.push(v);
-      placed = true;
+/* le nombre à trouver : la seule valeur de la grille égale à une somme/produit
+ * de deux autres (solution unique garantie par countSolutions) */
+function answerOf(vals, op) {
+  const set = new Set(vals);
+  for (let i = 0; i < vals.length; i++)
+    for (let j = i + 1; j < vals.length; j++) {
+      const t = op === SUM ? vals[i] + vals[j] : vals[i] * vals[j];
+      if (set.has(t)) return t;
     }
-    if (!placed) return null;
-  }
-  // sécurité : les 2 valeurs les plus basses ne doivent pas former la solution
-  const sorted = [...vals].sort((x, y) => x - y);
-  const low = op === SUM ? sorted[0] + sorted[1] : sorted[0] * sorted[1];
-  return vals.includes(low) ? null : vals;
+  return null;
 }
 
-function genSum(cfg, scale = 1) {
-  const cap = Math.min(cfg.cap * scale, cfg.cap * 4);
-  return build(SUM, () => {
-    const c = 2 + rnd(cap - 1);
-    const a = 1 + rnd(c - 1);
-    const b = c - a;
-    return { vals: [a, b, c], cap, tiles: cfg.tiles };
-  });
-}
-
-/* table de n : facteurs n × k, k de 2 à 10. ×1 exclu : 1×k=k crée une
- * deuxième solution inévitable (1×d=d pour tout distracteur). */
-function genProd(mode, cfg, scale = 1) {
-  return build(mode, () => {
-    const table = cfg.table || 2 + rnd(9);
-    const k = 2 + rnd(9);
-    const vals = [table, k, table * k];
-    const cap = cfg.table ? cfg.table * 10 : 100;
-    return { vals, cap, tiles: cfg.tiles };
-  });
+/* indice de la paire qui donne la réponse (pour révéler les facteurs) */
+function pairFor(vals, op, T) {
+  for (let i = 0; i < vals.length; i++)
+    for (let j = i + 1; j < vals.length; j++) {
+      const t = op === SUM ? vals[i] + vals[j] : vals[i] * vals[j];
+      if (t === T) return [i, j];
+    }
+  return null;
 }
 
 function shuffle(vals) {
@@ -138,16 +93,110 @@ function shuffle(vals) {
   return vals;
 }
 
-function genPage(mode, level, solves = 0) {
-  let last = null;
-  for (let tries = 0; tries < 20000; tries++) {
-    const cfg = levelConfig(mode, level, solves);
-    const scale = 1 + Math.floor(tries / 500);
-    const vals = mode === SUM ? genSum(cfg, scale) : genProd(mode, cfg, scale);
-    if (vals && countSolutions(vals, mode) === 1) return shuffle(vals);
-    if (vals) last = vals;
+/* ajoute des distracteurs distincts sans créer de seconde solution */
+function build(op, seed) {
+  const s = seed();
+  if (!s) return null;
+  const { vals, cap, tiles } = s;
+  const lo = op === SUM ? 1 : 2;
+  const target = vals[2];
+  for (let i = 3; i < tiles; i++) {
+    let placed = false;
+    for (let t = 0; t < 120 && !placed; t++) {
+      const v = lo + rnd(cap - lo + 1);
+      if (v === target || vals.includes(v)) continue;
+      if (countSolutions([...vals, v], op) !== 1) continue;
+      vals.push(v);
+      placed = true;
+    }
+    if (!placed) return null;
   }
-  return shuffle(last ?? [1, 2, 3, 5]);
+  return vals;
+}
+
+/* paires de facteurs possibles dans les tables pour une cible T */
+function prodPairs(T, tables) {
+  const pairs = [];
+  for (const a of tables) for (let b = 2; b <= 10; b++) if (a * b === T) pairs.push([a, b]);
+  return pairs;
+}
+
+/* une planche dont la réponse vaut exactement T */
+function boardFor(op, T, tables, cap, tiles) {
+  for (let tries = 0; tries < 120; tries++) {
+    let vals;
+    if (op === SUM) {
+      const a = 1 + rnd(T - 1);
+      vals = [a, T - a, T];
+    } else {
+      const pairs = prodPairs(T, tables);
+      if (!pairs.length) return null;
+      const [a, b] = pairs[rnd(pairs.length)];
+      vals = [a, b, T];
+    }
+    const res = build(op, () => ({ vals, cap, tiles }));
+    if (res) return shuffle(res);
+  }
+  return null;
+}
+
+/* les 4 résultats du puzzle final : une seule paire y donne un 3e résultat */
+function tryFinal(op, cap, tables) {
+  const combine = (x, y) => (op === SUM ? x + y : x * y);
+  const pool = [];
+  if (op === SUM) {
+    for (let v = 2; v <= cap; v++) pool.push(v);
+  } else {
+    for (const a of tables) for (let b = 2; b <= 10; b++) {
+      if (!pool.includes(a * b)) pool.push(a * b);
+    }
+  }
+  const targetable = (v) => (op === SUM ? v >= 2 && v <= cap : prodPairs(v, tables).length > 0);
+  for (let tries = 0; tries < 400; tries++) {
+    const r1 = pool[rnd(pool.length)];
+    const r2 = pool[rnd(pool.length)];
+    const r3 = combine(r1, r2);
+    if (!targetable(r3) || r3 === r1 || r3 === r2) continue;
+    const r4 = pool[rnd(pool.length)];
+    if (r4 === r1 || r4 === r3) continue;
+    const vals = [r1, r2, r3, r4];
+    const set = new Set(vals);
+    let relations = 0;
+    for (let i = 0; i < 4; i++)
+      for (let j = i + 1; j < 4; j++)
+        if (set.has(combine(vals[i], vals[j]))) relations++;
+    if (relations !== 1) continue;
+    return shuffle(vals);
+  }
+  return null;
+}
+
+/* une manche : 4 planches dont les réponses forment le puzzle final */
+function genRound(variant, level, solves) {
+  const v = VARIANTS[variant];
+  const tables = v.tables ?? [];
+  const cap = v.cap ?? Math.max(...tables) * 10;
+  for (let tries = 0; tries < 3000; tries++) {
+    const finalVals = tryFinal(v.op, cap, tables);
+    if (!finalVals) continue;
+    const tiles = shapeTiles(solves);
+    const pairs = [];
+    let ok = true;
+    for (const T of finalVals) {
+      const b = boardFor(v.op, T, tables, cap, tiles);
+      if (!b) { ok = false; break; }
+      pairs.push([b, T]);
+    }
+    if (ok) {
+      shuffle(pairs);
+      return {
+        boards: pairs.map((p) => p[0]),
+        answers: pairs.map((p) => p[1]),
+        finalVals,
+      };
+    }
+  }
+  return null;
 }
 
 /* ---------- audio / haptique ---------- */
@@ -204,17 +253,41 @@ function renderLives() {
   els.lives.setAttribute('aria-label', `${3 - S.strikes} vies restantes`);
 }
 
-function renderGrid() {
-  els.grid.className = `grid g${S.values.length}`;
-  els.grid.innerHTML = '';
-  S.values.forEach((v, i) => {
+const tileBoardEl = (b) => els.grid.querySelector(`.mini[data-b="${b}"]`);
+
+function renderTiles(mini, vals, b) {
+  vals.forEach((v, i) => {
     const t = document.createElement('button');
     t.className = 'tile';
     t.style.setProperty('--d', `${i * 30}ms`);
     t.textContent = v;
     t.dataset.i = i;
-    els.grid.appendChild(t);
+    t.dataset.b = b;
+    mini.appendChild(t);
   });
+}
+
+function renderRound() {
+  const sign = VARIANTS[S.variant].op === SUM ? '+' : '×';
+  els.grid.className = 'grid round';
+  els.grid.innerHTML = `<span class="op" aria-hidden="true">${sign}</span>`;
+  S.boards.forEach((vals, b) => {
+    const m = document.createElement('div');
+    m.className = `mini g${vals.length}`;
+    m.dataset.b = b;
+    renderTiles(m, vals, b);
+    els.grid.appendChild(m);
+  });
+}
+
+function renderFinal() {
+  els.grid.className = 'grid final';
+  els.grid.innerHTML = '';
+  const m = document.createElement('div');
+  m.className = 'mini g4';
+  m.dataset.b = 0;
+  renderTiles(m, S.finalVals, 0);
+  els.grid.appendChild(m);
 }
 
 function paintClock() {
@@ -279,28 +352,25 @@ async function downloadLatestVersion() {
 
 /* ---------- déroulé ---------- */
 
-function startGame(mode) {
+function startGame(variant) {
   clearTimeout(S.pending);
+  S.pending = null;
   if (els.menu.classList.contains('visible')) history.pushState({ screen: 'game' }, '');
-  S.mode = mode; S.level = 1; S.progress = 0; S.solves = 0;
+  S.variant = variant;
+  S.level = 1; S.progress = 0; S.solves = 0;
   S.score = 0; S.streak = 0; S.strikes = 0;
   S.over = false; S.busy = false; S.leveled = false;
   show('game');
   if (AC && AC.state === 'suspended') AC.resume();
   hud(); renderLives();
-  nextPage();
-  els.grid.firstElementChild?.focus({ preventScroll: true });
+  newRound();
+  els.grid.querySelector('.tile')?.focus({ preventScroll: true });
 }
 
-function nextPage() {
-  const cfg = levelConfig(S.mode, S.level, S.solves);
-  S.values = genPage(S.mode, S.level, S.solves);
-  S.picked.clear();
+function pageFlash() {
   S.busy = false;
-  S.total = cfg.time;
   S.left = S.total;
   els.bar.style.boxShadow = '';
-  renderGrid();
   els.level.textContent = levelLabel();
   if (S.leveled) {
     S.leveled = false;
@@ -312,51 +382,65 @@ function nextPage() {
   startTimer();
 }
 
+function newRound() {
+  let round = null;
+  for (let i = 0; i < 5 && !round; i++) round = genRound(S.variant, S.level, S.solves);
+  if (!round) return; // ne devrait jamais arriver (variantes toutes générables)
+  S.boards = round.boards;
+  S.answers = round.answers;
+  S.finalVals = round.finalVals;
+  S.finalAnswer = null;
+  S.results = [];
+  S.phase = 'boards';
+  renderRound();
+  pageFlash();
+}
+
+function newFinal() {
+  S.phase = 'final';
+  S.finalAnswer = answerOf(S.finalVals, VARIANTS[S.variant].op);
+  renderFinal();
+  pageFlash();
+}
+
 function levelLabel() {
-  const cfg = levelConfig(S.mode, S.level, S.solves);
-  if (S.mode === SUM) return `Niveau ${S.level}`;
-  if (S.mode === TABLES) {
-    if (S.level <= 50) return `Table de ${cfg.table} · ${cfg.table - 1}/9`;
-    if (S.level <= 100) return `Révision · ${S.level - 50}/50`;
-    return 'Révision · hexagone';
-  }
-  if (S.solves < 50) return `Révision · ${S.solves}/50`;
-  if (S.solves < 100) return `Pentagone · ${S.solves - 50}/50`;
-  return 'Révision · hexagone';
+  const name = VARIANTS[S.variant].label;
+  if (S.solves < 50) return `${name} · ${S.solves}/50`;
+  if (S.solves < 100) return `${name} · penta ${S.solves - 50}/50`;
+  return `${name} · hexa`;
 }
 
-function onTap(i) {
+function onTap(b, i) {
   if (S.busy || S.over) return;
-  const tile = els.grid.children[i];
-  if (S.picked.has(i)) { S.picked.delete(i); tile.classList.remove('picked'); return; }
-  if (S.picked.size >= 2) return;
-  S.picked.add(i);
-  tile.classList.add('picked');
+  const vals = S.phase === 'final' ? S.finalVals : S.boards[b];
+  const answer = S.phase === 'final' ? S.finalAnswer : S.answers[b];
+  const mini = tileBoardEl(b);
+  if (!vals || !mini || !mini.children[i]) return;
   sfx('pick');
-  if (S.picked.size < 2) return;
-
-  const [x, y] = [...S.picked].map((k) => S.values[k]);
-  const rest = S.values.filter((_, k) => !S.picked.has(k));
-  const t = S.mode === SUM ? x + y : x * y;
-  const ti = S.values.indexOf(t);
-  if (ti >= 0 && S.picked.has(ti)) return fail(); // ne devrait jamais arriver (solution unique)
-  if (ti >= 0 && rest.includes(t)) success(ti);
-  else fail();
+  if (vals[i] === answer) success(b, i);
+  else fail(false, b, i);
 }
 
-function success(targetIdx) {
+function success(b, targetIdx) {
   S.busy = true;
   stopTimer();
+  const op = VARIANTS[S.variant].op;
+  const vals = S.phase === 'final' ? S.finalVals : S.boards[b];
+  const t = vals[targetIdx];
   const pts = (12 + S.level * 3) * mult();
   S.score += pts;
   S.streak++;
   S.solves++;
   S.progress++;
   if (S.progress >= 10) { S.progress = 0; S.level++; S.leveled = true; }
-  const [a, b] = [...S.picked];
-  els.grid.children[a].classList.add('solved');
-  els.grid.children[b].classList.add('solved');
-  els.grid.children[targetIdx].classList.add('result');
+  const mini = tileBoardEl(b);
+  if (mini) {
+    const pair = pairFor(vals, op, t);
+    if (pair) for (const k of pair) mini.children[k].classList.add('solved');
+    mini.children[targetIdx].classList.add('result');
+    mini.classList.add('done');
+  }
+  if (S.phase === 'boards') S.results.push(t);
   const floater = document.createElement('span');
   floater.className = 'points';
   floater.textContent = `+${pts}`;
@@ -367,17 +451,22 @@ function success(targetIdx) {
   els.score.classList.add('bump');
   sfx('good'); buzz(35);
   hud();
-  S.pending = setTimeout(nextPage, 700);
+  S.pending = setTimeout(() => {
+    if (S.phase === 'final') { newRound(); return; }
+    if (S.results.length === 4) { newFinal(); return; }
+    pageFlash(); // chrono neuf pour la grille suivante
+  }, 700);
 }
 
-function fail(timeOut) {
+function fail(timeOut, b = 0, i = -1) {
   S.busy = true;
   stopTimer();
   S.streak = 0;
   S.strikes++;
   renderLives();
   if (!timeOut) {
-    for (const i of S.picked) els.grid.children[i].classList.add('wrong');
+    const mini = tileBoardEl(b);
+    if (mini && i >= 0) mini.children[i]?.classList.add('wrong');
   } else {
     els.bar.style.boxShadow = '0 0 14px var(--red)';
   }
@@ -386,29 +475,41 @@ function fail(timeOut) {
   if (S.strikes >= 3) { S.pending = setTimeout(gameOver, 600); return; }
   S.pending = setTimeout(() => {
     S.busy = false;
-    if (timeOut) { nextPage(); return; } // chrono écoulé : page suivante, temps neuf
-    S.picked.clear();
-    for (const t of els.grid.children) t.classList.remove('wrong', 'picked');
+    els.bar.style.boxShadow = '';
+    for (const t of els.grid.querySelectorAll('.tile.wrong')) t.classList.remove('wrong');
+    S.left = S.total; // nouvel essai, chrono neuf : la grille reste la même
     startTimer();
   }, 550);
 }
 
 function timeUp() { fail(true); }
 
+function skipRound() {
+  if (S.busy || S.over) return;
+  S.busy = true;
+  stopTimer();
+  S.streak = 0;
+  S.strikes++;
+  renderLives();
+  sfx('bad'); hud();
+  if (S.strikes >= 3) { S.pending = setTimeout(gameOver, 600); return; }
+  S.pending = setTimeout(newRound, 550);
+}
+
 function gameOver() {
   stopTimer();
   S.over = true;
-  const best = bestOf(S.mode);
+  const best = bestOf(S.variant);
   const record = S.score > best;
   if (record) {
-    try { localStorage.setItem(bestKey(S.mode), String(S.score)); } catch { /* no-op */ }
+    try { localStorage.setItem(bestKey(S.variant), String(S.score)); } catch { /* no-op */ }
   }
   els.overTitle.textContent = record ? 'Nouveau record !' : 'Partie terminée';
   els.finalScore.textContent = S.score;
   const base = record
     ? `Tu dépasses ton meilleur score (${best}).`
     : `Meilleur score : ${best}`;
-  els.finalBest.textContent = `${base} · niveau ${S.level} · ${MODE_NAME[S.mode]}`;
+  els.finalBest.textContent = `${base} · niveau ${S.level} · ${VARIANTS[S.variant].label}`;
   sfx('over'); buzz([30, 60, 30, 60, 120]);
   show('over');
   $('again').focus({ preventScroll: true });
@@ -419,15 +520,13 @@ function toMenu(fromPop = false) {
   S.pending = null;
   stopTimer();
   S.over = false;
-  updateBests();
+  updateBest();
   show('menu');
   if (!fromPop && history.state?.screen) history.back();
 }
 
-function updateBests() {
-  els.bestSum.textContent = bestOf(SUM);
-  els.bestProd.textContent = bestOf(PROD);
-  els.bestTables.textContent = bestOf(TABLES);
+function updateBest() {
+  els.best.textContent = bestOf(els.variant.value);
 }
 
 /* ---------- init ---------- */
@@ -444,16 +543,19 @@ function init() {
     if (e.detail === 0 || coarse) downloadLatestVersion();
   });
   $('build').addEventListener('dblclick', downloadLatestVersion);
-  for (const b of document.querySelectorAll('[data-mode]')) {
-    b.addEventListener('click', () => startGame(+b.dataset.mode));
-  }
+  els.variant.innerHTML = Object.entries(VARIANTS)
+    .map(([k, v]) => `<option value="${k}">${v.label}</option>`)
+    .join('');
+  els.variant.addEventListener('change', updateBest);
+  updateBest();
+  els.play.addEventListener('click', () => startGame(els.variant.value));
   els.grid.addEventListener('click', (e) => {
     const t = e.target.closest('.tile');
-    if (t) onTap(+t.dataset.i);
+    if (t) onTap(+t.dataset.b, +t.dataset.i);
   });
-  $('skip').addEventListener('click', () => { if (!S.busy && !S.over) fail(true); });
+  $('skip').addEventListener('click', skipRound);
   $('quit').addEventListener('click', () => toMenu());
-  $('again').addEventListener('click', () => startGame(S.mode));
+  $('again').addEventListener('click', () => startGame(S.variant));
   $('tomenu').addEventListener('click', () => toMenu());
   els.dots.innerHTML = '<i></i>'.repeat(10);
   const paintSound = () => { $('sound').textContent = sound ? 'Couper le son' : 'Activer le son'; };
@@ -471,12 +573,11 @@ function init() {
     if (document.hidden) stopTimer();
     else if (!S.busy && !S.over && els.game.classList.contains('visible')) startTimer();
   });
-  updateBests();
-  const urlMode = new URLSearchParams(location.search).get('mode');
-  if (urlMode === '0' || urlMode === '1' || urlMode === '2') startGame(+urlMode);
+  const urlVariant = new URLSearchParams(location.search).get('v');
+  if (urlVariant && VARIANTS[urlVariant]) startGame(urlVariant);
   else show('menu');
 }
 
 if (typeof window !== 'undefined') init();
 
-export { SUM, PROD, TABLES, levelConfig, genSum, genProd, genPage, countSolutions };
+export { SUM, PROD, VARIANTS, shapeTiles, genRound, countSolutions, answerOf };

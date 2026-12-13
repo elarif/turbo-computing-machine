@@ -68,7 +68,13 @@ h1::after { content: ""; display: block; width: 56px; height: 4px; margin: 10px 
 .mode small { color: var(--dim); }
 .mode.violet { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 8px 30px -12px rgba(124, 92, 255, .55); }
 .mode.cyan { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 8px 30px -12px rgba(0, 212, 255, .45); }
-.mode.green { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 8px 30px -12px rgba(47, 214, 122, .45); }
+.field { display: flex; align-items: center; gap: 12px; width: 100%; color: var(--dim); font-size: 15px; }
+.field select {
+  flex: 1; min-height: 44px;
+  background: var(--tile); color: var(--ink);
+  border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
+  padding: 10px 14px; font: inherit; font-size: 16px;
+}
 @media (hover: hover) {
   .mode:hover { border-color: rgba(255,255,255,.18); transform: translateY(-1px); }
   .ghost:hover { color: var(--ink); border-color: rgba(255,255,255,.22); }
@@ -129,15 +135,31 @@ h1::after { content: ""; display: block; width: 56px; height: 4px; margin: 10px 
   transition: width .1s linear; }
 #bar.low { background: var(--red); }
 
-/* planche carrée : la forme (carré, pentagone, hexagone) tient dans le cadre,
- * bornée par la hauteur restante — plus de rangée horizontale en paysage */
+/* quatre mini-grilles autour du symbole d'opération (façon jeu original) */
 .grid {
   flex: 0 0 auto;
-  display: block;
   position: relative;
-  width: min(100%, calc(100dvh - 216px - env(safe-area-inset-top)), 420px);
+  width: min(100%, calc(100dvh - 216px - env(safe-area-inset-top)), 460px);
   aspect-ratio: 1;
   margin: 0 auto;
+}
+.grid.round {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 14px;
+}
+.grid.final { display: grid; place-items: center; }
+.grid.final .mini { width: 66%; }
+.mini { position: relative; }
+.round .tile, .final .tile { font-size: clamp(14px, 4.2vw, 22px); }
+.mini.done { opacity: .3; pointer-events: none; }
+.op {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 40px; height: 40px; border-radius: 10px;
+  display: grid; place-items: center; z-index: 2; pointer-events: none;
+  background: #1f6f9c; color: #fff; font-size: 25px; font-weight: 800;
+  box-shadow: 0 0 0 6px var(--bg);
 }
 .g5::after, .g6::after {
   content: ""; position: absolute; left: 50%; top: 50%;
@@ -176,7 +198,6 @@ h1::after { content: ""; display: block; width: 56px; height: 4px; margin: 10px 
 }
 .g5 .tile { clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%); }
 .g6 .tile { clip-path: polygon(50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
-.g5 .tile.picked, .g6 .tile.picked { filter: drop-shadow(0 0 9px var(--violet)); }
 .g5 .tile.solved, .g6 .tile.solved { filter: drop-shadow(0 0 9px var(--green)); }
 .g5 .tile.result, .g6 .tile.result { filter: drop-shadow(0 0 9px var(--cyan)); }
 .g5 .tile.wrong, .g6 .tile.wrong { filter: drop-shadow(0 0 9px var(--red)); }
@@ -220,12 +241,6 @@ h1::after { content: ""; display: block; width: 56px; height: 4px; margin: 10px 
 }
 @keyframes pop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: scale(1); } }
 .tile:active { transform: scale(.92); }
-.tile.picked {
-  border-color: transparent;
-  background: linear-gradient(160deg, #3a2e7a, #2a2560);
-  box-shadow: 0 0 0 2px var(--violet), 0 6px 22px -8px var(--violet);
-  transform: scale(.94);
-}
 .tile.solved {
   background: linear-gradient(160deg, #1d5c3c, #173d2b) !important;
   box-shadow: 0 0 0 2px var(--green), 0 6px 22px -8px var(--green) !important;

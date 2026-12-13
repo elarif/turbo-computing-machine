@@ -23,21 +23,17 @@
       <h1>Kakooma</h1>
       <p class="tag">Trouve les nombres qui se cachent</p>
     </div>
-    <p class="howto">Deux nombres se combinent (addition ou multiplication) pour
-    en donner un troisième. Tape-les en moins de 10 secondes. La forme grandit
-    avec les niveaux : carré, pentagone, hexagone. 3 erreurs et la partie
+    <p class="howto">Quatre mini-grilles autour du symbole : dans chacune, tape le
+    nombre qui est la somme (ou le produit) de deux autres. Les quatre résultats
+    forment le puzzle final. 10 secondes par grille, 3 erreurs et la partie
     s'arrête.</p>
-    <button class="mode violet" data-mode="0">
-      <span>Addition</span>
-      <small>meilleur score&nbsp;: <b id="best-sum">0</b></small>
-    </button>
-    <button class="mode cyan" data-mode="1">
-      <span>Multiplication</span>
-      <small>révision · meilleur score&nbsp;: <b id="best-prod">0</b></small>
-    </button>
-    <button class="mode green" data-mode="2">
-      <span>Apprentissage</span>
-      <small>tables de 2 à 10 · meilleur score&nbsp;: <b id="best-tables">0</b></small>
+    <label class="field">
+      <span>Variation</span>
+      <select id="variant"></select>
+    </label>
+    <button class="mode violet" id="play">
+      <span>Jouer</span>
+      <small>meilleur score&nbsp;: <b id="best">0</b></small>
     </button>
     <div class="menu-foot">
       <button class="build" id="sound" type="button"></button>
