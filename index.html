@@ -35,7 +35,10 @@
       <span>Multiplication</span>
       <small>meilleur score&nbsp;: <b id="best-prod">0</b></small>
     </button>
-    <button class="build" id="build" type="button"></button>
+    <div class="menu-foot">
+      <button class="build" id="sound" type="button"></button>
+      <button class="build" id="build" type="button"></button>
+    </div>
     <p class="version-status" id="update-status" role="status"></p>
   </section>
 
@@ -47,6 +50,7 @@
     </header>
     <div class="bar"><div id="bar"></div></div>
     <p id="level" class="level-chip" aria-live="polite">Niveau 1</p>
+    <div id="dots" class="dots" aria-hidden="true"></div>
     <div id="grid" class="grid"></div>
     <div class="foot">
       <div id="lives" class="lives"></div>

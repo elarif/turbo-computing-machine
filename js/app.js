@@ -14,7 +14,7 @@ const hasDOM = typeof document !== 'undefined';
 const els = hasDOM ? {
   menu: $('menu'), game: $('game'), over: $('over'),
   grid: $('grid'), score: $('score'), streak: $('streak'),
-  clock: $('clock'), bar: $('bar'), lives: $('lives'), level: $('level'),
+  clock: $('clock'), bar: $('bar'), lives: $('lives'), level: $('level'), dots: $('dots'),
   finalScore: $('final-score'), finalBest: $('final-best'), overTitle: $('over-title'),
   bestSum: $('best-sum'), bestProd: $('best-prod'),
 } : {};
@@ -147,8 +147,12 @@ function genPage(op, level) {
 
 /* ---------- audio / haptique ---------- */
 
+let sound = true;
+try { sound = localStorage.getItem('kakooma-sound') !== '0'; } catch { /* no-op */ }
+
 let AC = null;
 function beep(freq, dur = 0.08, when = 0, type = 'sine', gain = 0.06) {
+  if (!sound) return;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     const o = AC.createOscillator(), g = AC.createGain();
@@ -178,6 +182,9 @@ function hud() {
   els.streak.textContent = S.streak >= 3 ? `${S.streak} ×${mult()}` : S.streak;
   els.streak.classList.toggle('burn', S.streak >= 3);
   els.level.textContent = levelLabel();
+  for (const [i, d] of [...els.dots.children].entries()) {
+    d.classList.toggle('on', i < S.progress);
+  }
 }
 
 const mult = () => Math.min(5, 1 + Math.floor(S.streak / 3));
@@ -269,6 +276,7 @@ async function downloadLatestVersion() {
 
 function startGame(mode) {
   clearTimeout(S.pending);
+  if (els.menu.classList.contains('visible')) history.pushState({ screen: 'game' }, '');
   S.mode = mode; S.level = 1; S.progress = 0; S.solves = 0;
   S.score = 0; S.streak = 0; S.strikes = 0;
   S.over = false; S.busy = false; S.leveled = false;
@@ -398,13 +406,14 @@ function gameOver() {
   $('again').focus({ preventScroll: true });
 }
 
-function toMenu() {
+function toMenu(fromPop = false) {
   clearTimeout(S.pending);
   S.pending = null;
   stopTimer();
   S.over = false;
   updateBests();
   show('menu');
+  if (!fromPop && history.state?.screen) history.back();
 }
 
 function updateBests() {
@@ -434,9 +443,21 @@ function init() {
     if (t) onTap(+t.dataset.i);
   });
   $('skip').addEventListener('click', () => { if (!S.busy && !S.over) fail(true); });
-  $('quit').addEventListener('click', toMenu);
+  $('quit').addEventListener('click', () => toMenu());
   $('again').addEventListener('click', () => startGame(S.mode));
-  $('tomenu').addEventListener('click', toMenu);
+  $('tomenu').addEventListener('click', () => toMenu());
+  els.dots.innerHTML = '<i></i>'.repeat(10);
+  const paintSound = () => { $('sound').textContent = sound ? 'Couper le son' : 'Activer le son'; };
+  paintSound();
+  $('sound').addEventListener('click', () => {
+    sound = !sound;
+    try { localStorage.setItem('kakooma-sound', sound ? '1' : '0'); } catch { /* no-op */ }
+    paintSound();
+    if (sound) beep(660, 0.08);
+  });
+  window.addEventListener('popstate', () => {
+    if (!els.menu.classList.contains('visible')) toMenu(true);
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopTimer();
     else if (!S.busy && !S.over && els.game.classList.contains('visible')) startTimer();
