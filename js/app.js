@@ -290,7 +290,7 @@ function nextPage() {
 function levelLabel() {
   const cfg = levelConfig(S.mode, S.level);
   if (S.mode === PROD) {
-    if (S.level <= 50) return `Table de ${cfg.table} · ${S.level}/50`;
+    if (S.level <= 50) return `Table de ${cfg.table} · ${cfg.table - 1}/9`;
     if (S.level <= 100) return `Révision · ${S.level - 50}/50`;
     return 'Révision · hexagone';
   }
