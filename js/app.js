@@ -23,7 +23,7 @@ const S = {
   mode: SUM, level: 1, progress: 0, solves: 0, score: 0, streak: 0, strikes: 0,
   values: [], picked: new Set(),
   total: 0, left: 0, tick: null,
-  busy: false, over: false, leveled: false,
+  busy: false, over: false, leveled: false, pending: null,
 };
 
 const rnd = (n) => Math.floor(Math.random() * n);
@@ -268,6 +268,7 @@ async function downloadLatestVersion() {
 /* ---------- déroulé ---------- */
 
 function startGame(mode) {
+  clearTimeout(S.pending);
   S.mode = mode; S.level = 1; S.progress = 0; S.solves = 0;
   S.score = 0; S.streak = 0; S.strikes = 0;
   S.over = false; S.busy = false; S.leveled = false;
@@ -350,7 +351,7 @@ function success(targetIdx) {
   els.score.classList.add('bump');
   sfx('good'); buzz(35);
   hud();
-  setTimeout(nextPage, 700);
+  S.pending = setTimeout(nextPage, 700);
 }
 
 function fail(timeOut) {
@@ -366,8 +367,8 @@ function fail(timeOut) {
   }
   sfx('bad'); buzz([60, 50, 60]);
   hud();
-  if (S.strikes >= 3) { setTimeout(gameOver, 600); return; }
-  setTimeout(() => {
+  if (S.strikes >= 3) { S.pending = setTimeout(gameOver, 600); return; }
+  S.pending = setTimeout(() => {
     S.busy = false;
     if (timeOut) { nextPage(); return; } // chrono écoulé : page suivante, temps neuf
     S.picked.clear();
@@ -398,6 +399,8 @@ function gameOver() {
 }
 
 function toMenu() {
+  clearTimeout(S.pending);
+  S.pending = null;
   stopTimer();
   S.over = false;
   updateBests();
@@ -431,6 +434,7 @@ function init() {
     if (t) onTap(+t.dataset.i);
   });
   $('skip').addEventListener('click', () => { if (!S.busy && !S.over) fail(true); });
+  $('quit').addEventListener('click', toMenu);
   $('again').addEventListener('click', () => startGame(S.mode));
   $('tomenu').addEventListener('click', toMenu);
   document.addEventListener('visibilitychange', () => {
