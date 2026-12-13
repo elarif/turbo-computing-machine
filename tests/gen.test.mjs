@@ -58,8 +58,12 @@ test('le plafond de nombres grimpe avec le niveau (addition)', () => {
   assert.ok(levelConfig(SUM, 10).cap > levelConfig(SUM, 5).cap)
 })
 
-test('le temps diminue avec le niveau', () => {
-  assert.ok(levelConfig(SUM, 1).time > levelConfig(SUM, 12).time)
+test('le temps par page est de 10 s partout', () => {
+  for (const op of [SUM, PROD]) {
+    for (const level of [1, 2, 5, 12, 50, 51, 101]) {
+      assert.equal(levelConfig(op, level).time, 10, `mode=${op} niveau ${level}`)
+    }
+  }
 })
 
 const levels = [1, 2, 5, 9, 10, 15, 51, 101]

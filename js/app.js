@@ -27,7 +27,6 @@ const S = {
 };
 
 const rnd = (n) => Math.floor(Math.random() * n);
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 function bestKey(m) { return m === SUM ? 'kakooma-best-sum' : 'kakooma-best-prod'; }
 function bestOf(m) { try { return +localStorage.getItem(bestKey(m)) || 0; } catch { return 0; } }
@@ -38,18 +37,17 @@ function bestOf(m) { try { return +localStorage.getItem(bestKey(m)) || 0; } catc
  * 50 niveaux en pentagone, puis hexagone indéfiniment ---------- */
 
 function levelConfig(op, level) {
-  const time = clamp(46 - (level - 1) * 3, 12, 46);
   if (op === SUM) {
     const tiles = Math.min(3 + level, 6);
     const caps = [8, 10, 12, 15, 18, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200];
-    return { tiles, time: time + (tiles - 4) * 5, cap: caps[Math.min(level - 1, caps.length - 1)] };
+    return { tiles, time: 10, cap: caps[Math.min(level - 1, caps.length - 1)] };
   }
   if (level <= 50) {
     // la table avance d'un cran à chaque niveau : 2…10, puis on repart à 2
-    return { tiles: 4, time, table: 2 + (level - 1) % 9 };
+    return { tiles: 4, time: 10, table: 2 + (level - 1) % 9 };
   }
-  if (level <= 100) return { tiles: 5, time: time + 5, table: 0 };
-  return { tiles: 6, time: time + 10, table: 0 }; // 0 = révision mixte
+  if (level <= 100) return { tiles: 5, time: 10, table: 0 };
+  return { tiles: 6, time: 10, table: 0 }; // 0 = révision mixte
 }
 
 /* ---------- génération ---------- */
