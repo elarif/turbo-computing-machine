@@ -275,6 +275,7 @@ function startGame(mode) {
   if (AC && AC.state === 'suspended') AC.resume();
   hud(); renderLives();
   nextPage();
+  els.grid.firstElementChild?.focus({ preventScroll: true });
 }
 
 function nextPage() {
@@ -393,6 +394,7 @@ function gameOver() {
   els.finalBest.textContent = `${base} · niveau ${S.level} · ${MODE_NAME[S.mode]}`;
   sfx('over'); buzz([30, 60, 30, 60, 120]);
   show('over');
+  $('again').focus({ preventScroll: true });
 }
 
 function toMenu() {
