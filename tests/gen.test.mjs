@@ -21,11 +21,13 @@ test('multiplication : une table n par niveau, de 2 à 10, puis révision', () =
   }
 })
 
-test('grille : 4 tuiles à tous les niveaux', () => {
+test('formes : carré (4 tuiles), pentagone (5), hexagone (6), jamais plus', () => {
   for (const op of [SUM, PROD]) {
-    for (const level of [1, 5, 12, 30]) {
-      assert.equal(levelConfig(op, level).tiles, 4)
-      assert.equal(genPage(op, level).length, 4)
+    assert.equal(levelConfig(op, 1).tiles, 4)
+    assert.equal(levelConfig(op, 2).tiles, 5)
+    for (const level of [3, 5, 12, 30]) {
+      assert.equal(levelConfig(op, level).tiles, 6)
+      assert.equal(genPage(op, level).length, 6)
     }
   }
 })
@@ -43,11 +45,11 @@ const levels = [1, 2, 5, 9, 10, 15]
 
 for (const mode of [SUM, PROD]) {
   for (const level of levels) {
-    test(`mode=${mode} niveau ${level} : solution unique, 4 tuiles`, () => {
+    test(`mode=${mode} niveau ${level} : solution unique, ${level < 3 ? level + 3 : 6} tuiles`, () => {
       for (let i = 0; i < 200; i++) {
         const vals = genPage(mode, level)
         assert.equal(countSolutions(vals, mode), 1)
-        assert.equal(vals.length, 4)
+        assert.equal(vals.length, levelConfig(mode, level).tiles)
       }
     })
   }

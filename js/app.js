@@ -32,15 +32,17 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function bestKey(m) { return m === SUM ? 'kakooma-best-sum' : 'kakooma-best-prod'; }
 function bestOf(m) { try { return +localStorage.getItem(bestKey(m)) || 0; } catch { return 0; } }
 
-/* ---------- niveaux : 10 réussites par niveau, 4 tuiles ---------- */
+/* ---------- niveaux : 10 réussites par niveau, 4 puis 5 puis 6 tuiles
+ * (carré, pentagone, hexagone — comme le Kakooma original) ---------- */
 
 function levelConfig(op, level) {
-  const time = clamp(46 - (level - 1) * 3, 12, 46);
+  const tiles = Math.min(3 + level, 6);
+  const time = clamp(46 - (level - 1) * 3, 12, 46) + (tiles - 4) * 5;
   if (op === SUM) {
     const caps = [5, 8, 10, 12, 15, 18, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200];
-    return { tiles: 4, time, cap: caps[Math.min(level - 1, caps.length - 1)] };
+    return { tiles, time, cap: caps[Math.min(level - 1, caps.length - 1)] };
   }
-  return { tiles: 4, time, table: level <= 9 ? level + 1 : 0 }; // 0 = révision mixte
+  return { tiles, time, table: level <= 9 ? level + 1 : 0 }; // 0 = révision mixte
 }
 
 /* ---------- génération ---------- */
@@ -176,6 +178,7 @@ function renderLives() {
 }
 
 function renderGrid() {
+  els.grid.className = `grid g${S.values.length}`;
   els.grid.innerHTML = '';
   S.values.forEach((v, i) => {
     const t = document.createElement('button');
