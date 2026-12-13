@@ -330,7 +330,7 @@ function success(targetIdx) {
   const [a, b] = [...S.picked];
   els.grid.children[a].classList.add('solved');
   els.grid.children[b].classList.add('solved');
-  els.grid.children[targetIdx].classList.add('solved');
+  els.grid.children[targetIdx].classList.add('result');
   const floater = document.createElement('span');
   floater.className = 'points';
   floater.textContent = `+${pts}`;

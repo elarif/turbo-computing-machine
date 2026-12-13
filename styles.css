@@ -202,6 +202,12 @@ h1::after { content: ""; display: block; width: 56px; height: 4px; margin: 10px 
   box-shadow: 0 0 0 2px var(--green), 0 6px 22px -8px var(--green) !important;
   transform: scale(1.04);
 }
+/* le résultat (somme ou produit) ressort dans une autre couleur que les facteurs */
+.tile.result {
+  background: linear-gradient(160deg, #0e4a5e, #0c3344) !important;
+  box-shadow: 0 0 0 2px var(--cyan), 0 6px 22px -8px var(--cyan) !important;
+  transform: scale(1.04);
+}
 .tile.wrong {
   background: linear-gradient(160deg, #61243a, #3f1c2c) !important;
   box-shadow: 0 0 0 2px var(--red) !important;
