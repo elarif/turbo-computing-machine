@@ -5,8 +5,8 @@
 
 import { COMMIT } from './version.js';
 
-const SUM = 0, PROD = 1;
-const MODE_NAME = ['Addition', 'Multiplication'];
+const SUM = 0, PROD = 1, TABLES = 2;
+const MODE_NAME = ['Addition', 'Multiplication', 'Apprentissage'];
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,7 +16,7 @@ const els = hasDOM ? {
   grid: $('grid'), score: $('score'), streak: $('streak'),
   clock: $('clock'), bar: $('bar'), lives: $('lives'), level: $('level'), dots: $('dots'),
   finalScore: $('final-score'), finalBest: $('final-best'), overTitle: $('over-title'),
-  bestSum: $('best-sum'), bestProd: $('best-prod'),
+  bestSum: $('best-sum'), bestProd: $('best-prod'), bestTables: $('best-tables'),
 } : {};
 
 const S = {
@@ -28,26 +28,32 @@ const S = {
 
 const rnd = (n) => Math.floor(Math.random() * n);
 
-function bestKey(m) { return m === SUM ? 'kakooma-best-sum' : 'kakooma-best-prod'; }
+function bestKey(m) { return ['kakooma-best-sum', 'kakooma-best-prod', 'kakooma-best-tables'][m]; }
 function bestOf(m) { try { return +localStorage.getItem(bestKey(m)) || 0; } catch { return 0; } }
 
 /* ---------- niveaux : 10 réussites par niveau ----------
  * addition : carré (4 tuiles), pentagone (5), hexagone (6) en 3 niveaux
- * multiplication : 50 niveaux de tables en carré, puis révision —
- * 50 niveaux en pentagone, puis hexagone indéfiniment ---------- */
+ * multiplication (révision) : table et facteur k aléatoires à chaque page,
+ *   la forme grandit après 50 puis 100 réussites : carré → pentagone → hexagone
+ * apprentissage : 50 niveaux de tables en carré, puis révision —
+ *   50 niveaux en pentagone, puis hexagone indéfiniment ---------- */
 
-function levelConfig(op, level) {
-  if (op === SUM) {
+function levelConfig(mode, level, solves = 0) {
+  if (mode === SUM) {
     const tiles = Math.min(3 + level, 6);
     const caps = [8, 10, 12, 15, 18, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200];
     return { tiles, time: 10, cap: caps[Math.min(level - 1, caps.length - 1)] };
+  }
+  if (mode === PROD) {
+    const tiles = solves < 50 ? 4 : solves < 100 ? 5 : 6;
+    return { tiles, time: 10, table: 0 };
   }
   if (level <= 50) {
     // la table avance d'un cran à chaque niveau : 2…10, puis on repart à 2
     return { tiles: 4, time: 10, table: 2 + (level - 1) % 9 };
   }
   if (level <= 100) return { tiles: 5, time: 10, table: 0 };
-  return { tiles: 6, time: 10, table: 0 }; // 0 = révision mixte
+  return { tiles: 6, time: 10, table: 0 };
 }
 
 /* ---------- génération ---------- */
@@ -102,8 +108,7 @@ function build(op, seed) {
   return vals.includes(low) ? null : vals;
 }
 
-function genSum(L, scale = 1) {
-  const cfg = levelConfig(SUM, L);
+function genSum(cfg, scale = 1) {
   const cap = Math.min(cfg.cap * scale, cfg.cap * 4);
   return build(SUM, () => {
     const c = 2 + rnd(cap - 1);
@@ -115,9 +120,8 @@ function genSum(L, scale = 1) {
 
 /* table de n : facteurs n × k, k de 2 à 10. ×1 exclu : 1×k=k crée une
  * deuxième solution inévitable (1×d=d pour tout distracteur). */
-function genProd(L, scale = 1) {
-  const cfg = levelConfig(PROD, L);
-  return build(PROD, () => {
+function genProd(mode, cfg, scale = 1) {
+  return build(mode, () => {
     const table = cfg.table || 2 + rnd(9);
     const k = 2 + rnd(9);
     const vals = [table, k, table * k];
@@ -134,12 +138,13 @@ function shuffle(vals) {
   return vals;
 }
 
-function genPage(op, level) {
+function genPage(mode, level, solves = 0) {
   let last = null;
   for (let tries = 0; tries < 20000; tries++) {
-    const gen = op === SUM ? genSum : genProd;
-    const vals = gen(level, 1 + Math.floor(tries / 500));
-    if (vals && countSolutions(vals, op) === 1) return shuffle(vals);
+    const cfg = levelConfig(mode, level, solves);
+    const scale = 1 + Math.floor(tries / 500);
+    const vals = mode === SUM ? genSum(cfg, scale) : genProd(mode, cfg, scale);
+    if (vals && countSolutions(vals, mode) === 1) return shuffle(vals);
     if (vals) last = vals;
   }
   return shuffle(last ?? [1, 2, 3, 5]);
@@ -288,8 +293,8 @@ function startGame(mode) {
 }
 
 function nextPage() {
-  const cfg = levelConfig(S.mode, S.level);
-  S.values = genPage(S.mode, S.level);
+  const cfg = levelConfig(S.mode, S.level, S.solves);
+  S.values = genPage(S.mode, S.level, S.solves);
   S.picked.clear();
   S.busy = false;
   S.total = cfg.time;
@@ -308,13 +313,16 @@ function nextPage() {
 }
 
 function levelLabel() {
-  const cfg = levelConfig(S.mode, S.level);
-  if (S.mode === PROD) {
+  const cfg = levelConfig(S.mode, S.level, S.solves);
+  if (S.mode === SUM) return `Niveau ${S.level}`;
+  if (S.mode === TABLES) {
     if (S.level <= 50) return `Table de ${cfg.table} · ${cfg.table - 1}/9`;
     if (S.level <= 100) return `Révision · ${S.level - 50}/50`;
     return 'Révision · hexagone';
   }
-  return `Niveau ${S.level}`;
+  if (S.solves < 50) return `Révision · ${S.solves}/50`;
+  if (S.solves < 100) return `Pentagone · ${S.solves - 50}/50`;
+  return 'Révision · hexagone';
 }
 
 function onTap(i) {
@@ -419,6 +427,7 @@ function toMenu(fromPop = false) {
 function updateBests() {
   els.bestSum.textContent = bestOf(SUM);
   els.bestProd.textContent = bestOf(PROD);
+  els.bestTables.textContent = bestOf(TABLES);
 }
 
 /* ---------- init ---------- */
@@ -464,10 +473,10 @@ function init() {
   });
   updateBests();
   const urlMode = new URLSearchParams(location.search).get('mode');
-  if (urlMode === '0' || urlMode === '1') startGame(+urlMode);
+  if (urlMode === '0' || urlMode === '1' || urlMode === '2') startGame(+urlMode);
   else show('menu');
 }
 
 if (typeof window !== 'undefined') init();
 
-export { SUM, PROD, levelConfig, genSum, genProd, genPage, countSolutions };
+export { SUM, PROD, TABLES, levelConfig, genSum, genProd, genPage, countSolutions };

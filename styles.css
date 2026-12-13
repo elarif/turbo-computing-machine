@@ -68,6 +68,7 @@ h1::after { content: ""; display: block; width: 56px; height: 4px; margin: 10px 
 .mode small { color: var(--dim); }
 .mode.violet { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 8px 30px -12px rgba(124, 92, 255, .55); }
 .mode.cyan { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 8px 30px -12px rgba(0, 212, 255, .45); }
+.mode.green { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 8px 30px -12px rgba(47, 214, 122, .45); }
 @media (hover: hover) {
   .mode:hover { border-color: rgba(255,255,255,.18); transform: translateY(-1px); }
   .ghost:hover { color: var(--ink); border-color: rgba(255,255,255,.22); }

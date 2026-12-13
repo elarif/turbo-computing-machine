@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import test, { after } from 'node:test'
-import { SUM, PROD, levelConfig, genPage, countSolutions } from '../js/app.js'
+import { SUM, PROD, TABLES, levelConfig, genPage, countSolutions } from '../js/app.js'
 
 function solutionIndices(vals, mode) {
   const set = new Set(vals)
@@ -23,33 +23,43 @@ function trivialWin(vals, mode) {
   )
 }
 
-test('multiplication : la table tourne de 2 à 10 à chaque niveau (1-50), puis révision', () => {
-  for (let level = 1; level <= 50; level++) {
-    assert.equal(levelConfig(PROD, level).table, 2 + (level - 1) % 9, `niveau ${level}`)
-  }
-  for (const level of [51, 100, 101, 999]) {
+test('multiplication révision : table et facteur k aléatoires à chaque niveau', () => {
+  for (const level of [1, 25, 50, 51, 100, 101, 999]) {
     assert.equal(levelConfig(PROD, level).table, 0, `niveau ${level}`)
   }
 })
 
-test('formes : addition vite en hexagone, multiplication carré puis pentagone puis hexagone', () => {
+test('apprentissage : la table tourne de 2 à 10 à chaque niveau (1-50), puis révision', () => {
+  for (let level = 1; level <= 50; level++) {
+    assert.equal(levelConfig(TABLES, level).table, 2 + (level - 1) % 9, `niveau ${level}`)
+  }
+  for (const level of [51, 100, 101, 999]) {
+    assert.equal(levelConfig(TABLES, level).table, 0, `niveau ${level}`)
+  }
+})
+
+test('formes : révision grandit par réussites, apprentissage par niveaux', () => {
   assert.equal(levelConfig(SUM, 1).tiles, 4)
   assert.equal(levelConfig(SUM, 2).tiles, 5)
   for (const level of [3, 5, 12, 30]) {
     assert.equal(levelConfig(SUM, level).tiles, 6)
     assert.equal(genPage(SUM, level).length, 6)
   }
+  for (const [solves, tiles] of [[0, 4], [49, 4], [50, 5], [99, 5], [100, 6], [400, 6]]) {
+    assert.equal(levelConfig(PROD, 1, solves).tiles, tiles, `${solves} réussites`)
+    assert.equal(genPage(PROD, 1, solves).length, tiles)
+  }
   for (const level of [1, 25, 50]) {
-    assert.equal(levelConfig(PROD, level).tiles, 4)
-    assert.equal(genPage(PROD, level).length, 4)
+    assert.equal(levelConfig(TABLES, level).tiles, 4)
+    assert.equal(genPage(TABLES, level).length, 4)
   }
   for (const level of [51, 100]) {
-    assert.equal(levelConfig(PROD, level).tiles, 5)
-    assert.equal(genPage(PROD, level).length, 5)
+    assert.equal(levelConfig(TABLES, level).tiles, 5)
+    assert.equal(genPage(TABLES, level).length, 5)
   }
   for (const level of [101, 999]) {
-    assert.equal(levelConfig(PROD, level).tiles, 6)
-    assert.equal(genPage(PROD, level).length, 6)
+    assert.equal(levelConfig(TABLES, level).tiles, 6)
+    assert.equal(genPage(TABLES, level).length, 6)
   }
 })
 
@@ -59,7 +69,7 @@ test('le plafond de nombres grimpe avec le niveau (addition)', () => {
 })
 
 test('le temps par page est de 10 s partout', () => {
-  for (const op of [SUM, PROD]) {
+  for (const op of [SUM, PROD, TABLES]) {
     for (const level of [1, 2, 5, 12, 50, 51, 101]) {
       assert.equal(levelConfig(op, level).time, 10, `mode=${op} niveau ${level}`)
     }
@@ -68,7 +78,7 @@ test('le temps par page est de 10 s partout', () => {
 
 const levels = [1, 2, 5, 9, 10, 15, 51, 101]
 
-for (const mode of [SUM, PROD]) {
+for (const mode of [SUM, PROD, TABLES]) {
   for (const level of levels) {
     test(`mode=${mode} niveau ${level} : solution unique, ${levelConfig(mode, level).tiles} tuiles`, () => {
       for (let i = 0; i < 200; i++) {
@@ -80,9 +90,10 @@ for (const mode of [SUM, PROD]) {
     })
   }
   test(`mode=${mode} niveau 1 : petits nombres pour débutants`, () => {
+    const max = mode === SUM ? 8 : mode === TABLES ? 20 : 100
     for (let i = 0; i < 100; i++) {
       for (const v of genPage(mode, 1)) {
-        assert.ok(v <= (mode === SUM ? 8 : 20), `trop grand: ${v}`)
+        assert.ok(v <= max, `trop grand: ${v}`)
       }
     }
   })
@@ -101,11 +112,11 @@ for (const mode of [SUM, PROD]) {
   })
 }
 
-test('multiplication niveau 12 : couvre la table par multiple k (2 à 10)', () => {
+test('apprentissage niveau 12 : couvre la table par multiple k (2 à 10)', () => {
   const ks = new Set()
   for (let i = 0; i < 400; i++) {
-    const vals = genPage(PROD, 12)               // table de 4
-    const [x, y] = solutionIndices(vals, PROD)
+    const vals = genPage(TABLES, 12)               // table de 4
+    const [x, y] = solutionIndices(vals, TABLES)
     const t = vals[x] * vals[y]
     assert.equal(t % 4, 0, `produit ${t} hors table de 4`)
     ks.add(t / 4)
