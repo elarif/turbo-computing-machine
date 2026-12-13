@@ -212,6 +212,7 @@ function stopTimer() { if (S.tick) { clearInterval(S.tick); S.tick = null; } }
 function startTimer() {
   stopTimer();
   paintClock();
+  if (document.hidden) return; // on reprendra au retour (visibilitychange)
   S.tick = setInterval(() => {
     S.left = Math.max(0, S.left - 0.1);
     paintClock();
@@ -275,6 +276,7 @@ function nextPage() {
   S.busy = false;
   S.total = cfg.time;
   S.left = S.total;
+  els.bar.style.boxShadow = '';
   renderGrid();
   els.level.textContent = levelLabel();
   if (S.leveled) {
@@ -357,10 +359,10 @@ function fail(timeOut) {
   hud();
   if (S.strikes >= 3) { setTimeout(gameOver, 600); return; }
   setTimeout(() => {
-    els.bar.style.boxShadow = '';
     S.busy = false;
+    if (timeOut) { nextPage(); return; } // chrono écoulé : page suivante, temps neuf
     S.picked.clear();
-    if (!timeOut) for (const t of els.grid.children) t.classList.remove('wrong');
+    for (const t of els.grid.children) t.classList.remove('wrong', 'picked');
     startTimer();
   }, 550);
 }
